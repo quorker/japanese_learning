@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KanjiKani — Japanese SRS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            jp: ['Noto Sans JP', 'sans-serif'],
+          },
+          colors: {
+            radical: '#00aaff',
+            radicalDark: '#0088cc',
+            kanji: '#ff00aa',
+            kanjiDark: '#cc0088',
+            vocab: '#aa00ff',
+            vocabDark: '#8800cc',
+            apprentice: '#dd0093',
+            guru: '#882d9e',
+            master: '#294ddb',
+            enlightened: '#0093dd',
+            burned: '#434343',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f4f4f5;
+      color: #27272a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-jp {
+      font-family: 'Noto Sans JP', sans-serif;
+    }
+    /* Shake animation for wrong answers */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      15%, 45%, 75% { transform: translateX(-8px); }
+      30%, 60%, 90% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    /* Smooth pop-in */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.25s ease-out forwards;
+    }
+    /* Subtle 3D button press */
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-zinc-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+      <!-- Brand -->
+      <button onclick="switchView('dashboard')" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-kanji to-vocab text-white flex items-center justify-center font-jp font-bold text-lg shadow-sm group-hover:scale-105 transition">
+          蟹
+        </div>
+        <div class="text-left leading-tight">
+          <div class="font-extrabold text-zinc-900 tracking-tight text-lg">KanjiKani</div>
+          <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Level <span id="nav-level">1</span> SRS</div>
+        </div>
+      </button>
+
+      <!-- Navigation Links -->
+      <nav class="flex items-center gap-1 sm:gap-2">
+        <button data-nav="dashboard" onclick="switchView('dashboard')" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition">Dashboard</button>
+        <button data-nav="lessons" onclick="startLessons()" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          Lessons <span id="nav-lesson-badge" class="text-[11px] px-1.5 py-0.5 rounded-full bg-kanji text-white font-bold">0</span>
+        </button>
+        <button data-nav="reviews" onclick="startReviews()" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-1.5">
+          Reviews <span id="nav-review-badge" class="text-[11px] px-1.5 py-0.5 rounded-full bg-radical text-white font-bold">0</span>
+        </button>
+        <button data-nav="curriculum" onclick="switchView('curriculum')" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition">Curriculum</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast / Inline Notification Container (never uses alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ==================== DASHBOARD VIEW ==================== -->
+    <section id="view-dashboard" class="space-y-6 animate-pop">
+      <!-- Hero Action Cards: Lessons & Reviews -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Lessons Button -->
+        <button onclick="startLessons()" class="btn-3d group relative overflow-hidden rounded-2xl bg-gradient-to-br from-kanji to-[#d90090] text-white p-6 text-left shadow-lg shadow-pink-500/20 border-b-4 border-kanjiDark focus:outline-none">
+          <div class="relative z-10 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-widest text-pink-100 mb-1">Learn New Items</div>
+              <div class="text-3xl font-extrabold tracking-tight">Lessons</div>
+              <div class="text-sm text-pink-100 mt-1">Radicals, Kanji &amp; Vocabulary</div>
+            </div>
+            <div id="dash-lesson-count" class="bg-white text-kanji font-black text-3xl min-w-[64px] h-16 px-4 rounded-2xl flex items-center justify-center shadow-md group-hover:scale-105 transition">
+              0
+            </div>
+          </div>
+          <div class="absolute -bottom-6 -right-4 font-jp text-8xl font-bold text-white/10 select-none pointer-events-none">学</div>
+        </button>
+
+        <!-- Reviews Button -->
+        <button onclick="startReviews()" class="btn-3d group relative overflow-hidden rounded-2xl bg-gradient-to-br from-radical to-[#0088dd] text-white p-6 text-left shadow-lg shadow-sky-500/20 border-b-4 border-radicalDark focus:outline-none">
+          <div class="relative z-10 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-widest text-sky-100 mb-1">Active Recall Quiz</div>
+              <div class="text-3xl font-extrabold tracking-tight">Reviews</div>
+              <div class="text-sm text-sky-100 mt-1">Type Meanings &amp; Hiragana</div>
+            </div>
+            <div id="dash-review-count" class="bg-white text-radical font-black text-3xl min-w-[64px] h-16 px-4 rounded-2xl flex items-center justify-center shadow-md group-hover:scale-105 transition">
+              0
+            </div>
+          </div>
+          <div class="absolute -bottom-6 -right-4 font-jp text-8xl font-bold text-white/10 select-none pointer-events-none">復</div>
+        </button>
+      </div>
+
+      <!-- SRS Stage Breakdown Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+        <div class="rounded-xl bg-apprentice text-white p-4 shadow-sm border-b-4 border-[#b50078]">
+          <div id="srs-apprentice" class="text-3xl font-extrabold">0</div>
+          <div class="text-sm font-semibold text-pink-100 mt-0.5">Apprentice</div>
+        </div>
+        <div class="rounded-xl bg-guru text-white p-4 shadow-sm border-b-4 border-[#6c227e]">
+          <div id="srs-guru" class="text-3xl font-extrabold">0</div>
+          <div class="text-sm font-semibold text-purple-100 mt-0.5">Guru</div>
+        </div>
+        <div class="rounded-xl bg-master text-white p-4 shadow-sm border-b-4 border-[#1f3cb0]">
+          <div id="srs-master" class="text-3xl font-extrabold">0</div>
+          <div class="text-sm font-semibold text-blue-100 mt-0.5">Master</div>
+        </div>
+        <div class="rounded-xl bg-enlightened text-white p-4 shadow-sm border-b-4 border-[#0074b0]">
+          <div id="srs-enlightened" class="text-3xl font-extrabold">0</div>
+          <div class="text-sm font-semibold text-sky-100 mt-0.5">Enlightened</div>
+        </div>
+        <div class="col-span-2 sm:col-span-1 rounded-xl bg-burned text-white p-4 shadow-sm border-b-4 border-[#2b2b2b]">
+          <div id="srs-burned" class="text-3xl font-extrabold">0</div>
+          <div class="text-sm font-semibold text-zinc-300 mt-0.5">Burned</div>
+        </div>
+      </div>
+
+      <!-- Level Progress Bars -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-zinc-200 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-zinc-900">Level <span id="prog-level-title">1</span> Progression</h2>
+            <p class="text-sm text-zinc-500">Reach <strong>Guru</strong> stage on Radicals and Kanji to level up.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="unlockExtraReviews()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 transition">
+              Practice All Learned
+            </button>
+            <button onclick="confirmReset()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition">
+              Reset Progress
+            </button>
+          </div>
+        </div>
+
+        <!-- Radicals Progress -->
+        <div>
+          <div class="flex justify-between text-sm font-semibold mb-1.5">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-radical inline-block"></span> Radicals Passed</span>
+            <span id="prog-radicals-label" class="text-zinc-600">0 / 0</span>
+          </div>
+          <div class="w-full h-3.5 bg-zinc-100 rounded-full overflow-hidden">
+            <div id="prog-radicals-bar" class="h-full bg-radical rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Kanji Progress -->
+        <div>
+          <div class="flex justify-between text-sm font-semibold mb-1.5">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-kanji inline-block"></span> Kanji Passed</span>
+            <span id="prog-kanji-label" class="text-zinc-600">0 / 0</span>
+          </div>
+          <div class="w-full h-3.5 bg-zinc-100 rounded-full overflow-hidden">
+            <div id="prog-kanji-bar" class="h-full bg-kanji rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Legend / Study Tip -->
+      <div class="bg-white rounded-2xl p-5 border border-zinc-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-lg">あ</div>
+          <div>
+            <div class="font-bold text-sm text-zinc-900">Built-in Romaji → Hiragana Conversion</div>
+            <div class="text-xs text-zinc-500">During Reading quizzes, just type romaji like <code class="bg-zinc-100 px-1 rounded">tsuki</code> or <code class="bg-zinc-100 px-1 rounded">jinkou</code> and it automatically converts to ひらがな!</div>
+          </div>
+        </div>
+        <button onclick="switchView('curriculum')" class="text-sm font-semibold text-radical hover:underline whitespace-nowrap">
+          Browse all 32 items →
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== LESSONS VIEW ==================== -->
+    <section id="view-lessons" class="hidden animate-pop">
+      <div id="lesson-empty" class="hidden bg-white rounded-2xl p-10 text-center border border-zinc-200 shadow-sm">
+        <div class="text-5xl mb-3">🎉</div>
+        <h2 class="text-2xl font-extrabold text-zinc-900">All Lessons Completed!</h2>
+        <p class="text-zinc-500 mt-1 mb-6">You've learned all available items in your queue. Head over to Reviews to test your memory.</p>
+        <div class="flex justify-center gap-3">
+          <button onclick="startReviews()" class="px-5 py-2.5 rounded-xl bg-radical text-white font-bold shadow hover:bg-radicalDark transition">Go to Reviews</button>
+          <button onclick="switchView('dashboard')" class="px-5 py-2.5 rounded-xl bg-zinc-100 text-zinc-700 font-bold hover:bg-zinc-200 transition">Dashboard</button>
+        </div>
+      </div>
+
+      <div id="lesson-active" class="space-y-4">
+        <!-- Lesson Header & Queue Bar -->
+        <div class="flex items-center justify-between">
+          <button onclick="switchView('dashboard')" class="text-sm font-semibold text-zinc-600 hover:text-zinc-900 flex items-center gap-1">
+            ← Back to Dashboard
+          </button>
+          <div class="text-sm font-bold text-zinc-600">
+            Lesson <span id="lesson-index">1</span> of <span id="lesson-total">5</span>
+          </div>
+        </div>
+
+        <!-- Character Banner -->
+        <div id="lesson-banner" class="rounded-2xl text-white p-8 sm:p-12 text-center shadow-md transition-colors duration-300">
+          <div id="lesson-type-badge" class="inline-block text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 mb-4">Radical</div>
+          <div id="lesson-char" class="font-jp text-7xl sm:text-8xl font-bold tracking-tight drop-shadow-sm">一</div>
+          <div id="lesson-meaning-title" class="text-2xl sm:text-3xl font-extrabold mt-4">Ground</div>
+          <div id="lesson-reading-sub" class="text-lg font-jp font-semibold text-white/90 mt-1"></div>
+        </div>
+
+        <!-- Lesson Details Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-zinc-200 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-100">
+              <div class="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1">Meaning</div>
+              <div id="lesson-meaning-detail" class="text-xl font-bold text-zinc-900">Ground</div>
+            </div>
+            <div id="lesson-reading-box" class="p-4 rounded-xl bg-zinc-50 border border-zinc-100">
+              <div class="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1">Reading (Hiragana)</div>
+              <div id="lesson-reading-detail" class="text-xl font-jp font-bold text-zinc-900">—</div>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-xl bg-amber-50/70 border border-amber-200/70">
+            <div class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1.5">💡 Mnemonic Story</div>
+            <p id="lesson-mnemonic" class="text-zinc-800 leading-relaxed text-[15px]"></p>
+          </div>
+
+          <!-- Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <button id="lesson-prev-btn" onclick="prevLesson()" class="px-5 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold transition disabled:opacity-40">
+              ← Previous
+            </button>
+            <div id="lesson-dots" class="flex items-center gap-1.5"></div>
+            <button id="lesson-next-btn" onclick="nextLesson()" class="px-6 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold shadow transition">
+              Next →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== REVIEWS / QUIZ VIEW ==================== -->
+    <section id="view-reviews" class="hidden animate-pop">
+      <div id="review-empty" class="hidden bg-white rounded-2xl p-10 text-center border border-zinc-200 shadow-sm">
+        <div class="text-5xl mb-3">✨</div>
+        <h2 class="text-2xl font-extrabold text-zinc-900">Reviews Queue Empty!</h2>
+        <p class="text-zinc-500 mt-1 mb-6">Great job keeping up with your studies. You can learn new lessons or practice already-learned items.</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="startLessons()" class="px-5 py-2.5 rounded-xl bg-kanji text-white font-bold shadow hover:bg-kanjiDark transition">Go to Lessons</button>
+          <button onclick="unlockExtraReviews()" class="px-5 py-2.5 rounded-xl bg-radical text-white font-bold shadow hover:bg-radicalDark transition">Practice All Learned</button>
+          <button onclick="switchView('dashboard')" class="px-5 py-2.5 rounded-xl bg-zinc-100 text-zinc-700 font-bold hover:bg-zinc-200 transition">Dashboard</button>
+        </div>
+      </div>
+
+      <div id="review-summary" class="hidden bg-white rounded-2xl p-8 text-center border border-zinc-200 shadow-sm space-y-5">
+        <div class="text-5xl">🏆</div>
+        <h2 class="text-3xl font-extrabold text-zinc-900">Session Complete!</h2>
+        <div class="flex justify-center gap-6 py-2">
+          <div>
+            <div id="sum-correct" class="text-3xl font-extrabold text-emerald-600">0</div>
+            <div class="text-xs font-bold uppercase text-zinc-500">Correct</div>
+          </div>
+          <div>
+            <div id="sum-incorrect" class="text-3xl font-extrabold text-rose-500">0</div>
+            <div class="text-xs font-bold uppercase text-zinc-500">Incorrect</div>
+          </div>
+          <div>
+            <div id="sum-accuracy" class="text-3xl font-extrabold text-zinc-900">100%</div>
+            <div class="text-xs font-bold uppercase text-zinc-500">Accuracy</div>
+          </div>
+        </div>
+        <div class="flex justify-center gap-3 pt-2">
+          <button onclick="switchView('dashboard')" class="px-6 py-2.5 rounded-xl bg-zinc-900 text-white font-bold hover:bg-zinc-800 transition">Return to Dashboard</button>
+        </div>
+      </div>
+
+      <div id="review-active" class="space-y-4">
+        <!-- Review Top Bar -->
+        <div class="flex items-center justify-between gap-4">
+          <button onclick="switchView('dashboard')" class="text-sm font-semibold text-zinc-600 hover:text-zinc-900">← Exit</button>
+          <div class="flex-1 max-w-xs h-2 bg-zinc-200 rounded-full overflow-hidden">
+            <div id="review-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="text-xs font-bold text-zinc-600">
+            <span id="review-remaining">0</span> left
+          </div>
+        </div>
+
+        <!-- Question Card -->
+        <div id="review-card" class="rounded-2xl overflow-hidden shadow-md bg-white border border-zinc-200">
+          <!-- Colored Character Area -->
+          <div id="review-banner" class="py-12 sm:py-16 px-4 text-center text-white transition-colors duration-300">
+            <div id="review-type-pill" class="inline-block text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-white/20 mb-3">Kanji</div>
+            <div id="review-char" class="font-jp text-7xl sm:text-8xl font-bold drop-shadow-sm">日</div>
+          </div>
+
+          <!-- Prompt Strip (Meaning vs Reading) -->
+          <div id="review-prompt-bar" class="py-2.5 px-4 text-center text-sm font-bold uppercase tracking-wider border-b border-zinc-200">
+            <span id="review-prompt-type">Kanji</span> <span id="review-prompt-question">Meaning</span>
+          </div>
+
+          <!-- Answer Input -->
+          <form id="review-form" onsubmit="handleReviewSubmit(event)" class="p-4 sm:p-6 bg-white">
+            <div class="relative max-w-xl mx-auto">
+              <input
+                id="review-input"
+                type="text"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="Type your answer..."
+                class="w-full text-center text-xl sm:text-2xl font-bold px-4 py-3.5 rounded-xl border-2 border-zinc-300 focus:border-zinc-800 focus:outline-none transition"
+              />
+              <button type="submit" id="review-submit-btn" class="absolute right-2 top-1/2 -translate-y-1/2 px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm transition">
+                →
+              </button>
+            </div>
+            <div id="review-hint-line" class="text-center text-xs text-zinc-500 mt-2.5">
+              Press <strong>Enter</strong> to submit.
+            </div>
+          </form>
+
+          <!-- Feedback Banner -->
+          <div id="review-feedback" class="hidden px-6 py-4 text-center border-t">
+            <div id="review-feedback-title" class="font-extrabold text-base"></div>
+            <div id="review-feedback-detail" class="text-sm mt-0.5"></div>
+            <div class="flex justify-center gap-3 mt-3">
+              <button type="button" onclick="toggleReviewInfo()" class="px-4 py-1.5 rounded-lg bg-white/80 hover:bg-white text-zinc-800 font-bold text-xs shadow-sm border border-zinc-200 transition">
+                👁 Item Info
+              </button>
+              <button type="button" onclick="nextReviewQuestion()" class="px-5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs shadow transition">
+                Next (Enter) →
+              </button>
+            </div>
+          </div>
+
+          <!-- Expandable Item Info Drawer -->
+          <div id="review-info-drawer" class="hidden p-6 bg-zinc-50 border-t border-zinc-200 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Meaning</div>
+                <div id="info-meaning" class="text-lg font-bold text-zinc-900"></div>
+              </div>
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Reading</div>
+                <div id="info-reading" class="text-lg font-jp font-bold text-zinc-900"></div>
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1">Mnemonic</div>
+              <p id="info-mnemonic" class="text-sm text-zinc-700 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CURRICULUM / BROWSE VIEW ==================== -->
+    <section id="view-curriculum" class="hidden space-y-6 animate-pop">
+      <div class="bg-white rounded-2xl p-5 border border-zinc-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-zinc-900">Curriculum Browser</h2>
+          <p class="text-sm text-zinc-500">All 32 built-in Level 1 &amp; Level 2 Radicals, Kanji, and Vocabulary.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <select id="filter-level" onchange="renderCurriculum()" class="px-3 py-2 rounded-lg border border-zinc-300 text-sm font-semibold bg-white">
+            <option value="all">All Levels</option>
+            <option value="1">Level 1</option>
+            <option value="2">Level 2</option>
+          </select>
+          <select id="filter-type" onchange="renderCurriculum()" class="px-3 py-2 rounded-lg border border-zinc-300 text-sm font-semibold bg-white">
+            <option value="all">All Types</option>
+            <option value="radical">Radicals</option>
+            <option value="kanji">Kanji</option>
+            <option value="vocab">Vocabulary</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="curriculum-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- Item Detail Modal (for Curriculum) -->
+  <div id="item-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModal(event)">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl animate-pop" onclick="event.stopPropagation()">
+      <div id="modal-header" class="p-8 text-center text-white relative">
+        <button onclick="closeModal()" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold text-sm">✕</button>
+        <div id="modal-type" class="text-xs font-bold uppercase tracking-widest opacity-90 mb-2">Kanji · Level 1</div>
+        <div id="modal-char" class="font-jp text-6xl font-bold">日</div>
+        <div id="modal-meaning" class="text-xl font-extrabold mt-2">Sun</div>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="flex items-center justify-between text-sm">
+          <span class="font-semibold text-zinc-500">SRS Stage</span>
+          <span id="modal-srs-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white bg-apprentice">Apprentice 1</span>
+        </div>
+        <div id="modal-reading-row" class="flex items-center justify-between text-sm border-t border-zinc-100 pt-3">
+          <span class="font-semibold text-zinc-500">Reading</span>
+          <span id="modal-reading" class="font-jp font-bold text-zinc-900 text-base">にち / ひ</span>
+        </div>
+        <div class="border-t border-zinc-100 pt-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1">Mnemonic</div>
+          <p id="modal-mnemonic" class="text-sm text-zinc-700 leading-relaxed"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BUILT-IN DATASET: LEVEL 1 & LEVEL 2 (32 ITEMS TOTAL)
+    // =========================================================================
+    const ITEMS = [
+      // --- LEVEL 1 RADICALS (6) ---
+      { id: 'r1_ground', level: 1, type: 'radical', char: '一', meanings: ['ground'], readings: [], mnemonic: 'This radical is a single horizontal line stretching across the bottom of your vision. It is the flat ground you stand on.' },
+      { id: 'r1_stick', level: 1, type: 'radical', char: '丨', meanings: ['stick'], readings: [], mnemonic: 'A simple vertical line standing straight up. It looks just like a wooden stick!' },
+      { id: 'r1_drop', level: 1, type: 'radical', char: '丶', meanings: ['drop'], readings: [], mnemonic: 'A tiny little slanted stroke, just like a single drop of rain falling from the sky.' },
+      { id: 'r1_mouth', level: 1, type: 'radical', char: '口', meanings: ['mouth'], readings: [], mnemonic: 'It is a square opening—just like a big wide-open mouth yelling "AAAAH!"' },
+      { id: 'r1_sun', level: 1, type: 'radical', char: '日', meanings: ['sun'], readings: [], mnemonic: 'Look through a window frame and you see a blazing bright horizontal bar right across the middle. That is the sun.' },
+      { id: 'r1_moon', level: 1, type: 'radical', char: '月', meanings: ['moon'], readings: [], mnemonic: 'Like the sun, but stretched tall with two little crater bars inside. It glows softly in the night—the moon!' },
+
+      // --- LEVEL 1 KANJI (6) ---
+      { id: 'k1_one', level: 1, type: 'kanji', char: '一', meanings: ['one'], readings: ['いち', 'ひと'], mnemonic: 'Lying on the ground (一) is a single stick. One! Remember the reading by imagining an itchy (いち) ant crawling on line one.' },
+      { id: 'k1_two', level: 1, type: 'kanji', char: '二', meanings: ['two'], readings: ['に', 'ふた'], mnemonic: 'Two horizontal ground lines stacked up. That means two! You fall on your knee (に) when you count to two.' },
+      { id: 'k1_three', level: 1, type: 'kanji', char: '三', meanings: ['three'], readings: ['さん', 'み'], mnemonic: 'Three horizontal bars lined up neatly. That is three! The sun (さん) shines brightly on all three bars.' },
+      { id: 'k1_ten', level: 1, type: 'kanji', char: '十', meanings: ['ten'], readings: ['じゅう', 'とお'], mnemonic: 'A stick (丨) crossing the ground (一) forms a plus sign for ten. A jewel (じゅう) sparkles at the center of ten.' },
+      { id: 'k1_mouth', level: 1, type: 'kanji', char: '口', meanings: ['mouth'], readings: ['こう', 'くち'], mnemonic: 'The mouth radical becomes the mouth kanji! Open your mouth wide to say "coo" (こう) like a pigeon.' },
+      { id: 'k1_sun', level: 1, type: 'kanji', char: '日', meanings: ['sun', 'day'], readings: ['にち', 'ひ', 'じつ'], mnemonic: 'The sun radical is the kanji for sun and day. Every day, you reach for a niche (にち) of warm sunlight.' },
+
+      // --- LEVEL 1 VOCABULARY (6) ---
+      { id: 'v1_one', level: 1, type: 'vocab', char: '一', meanings: ['one'], readings: ['いち'], mnemonic: 'A single standalone kanji for one uses the on’yomi reading いち (itchy).' },
+      { id: 'v1_two', level: 1, type: 'vocab', char: '二', meanings: ['two'], readings: ['に'], mnemonic: 'Just like the kanji, the standalone word for two is に (knee).' },
+      { id: 'v1_three', level: 1, type: 'vocab', char: '三', meanings: ['three'], readings: ['さん'], mnemonic: 'The standalone word for three is さん (sun).' },
+      { id: 'v1_ten', level: 1, type: 'vocab', char: '十', meanings: ['ten'], readings: ['じゅう'], mnemonic: 'The standalone word for ten is じゅう (jewel).' },
+      { id: 'v1_pop', level: 1, type: 'vocab', char: '人口', meanings: ['population'], readings: ['じんこう'], mnemonic: 'Person (人) plus mouth (口) equals all the mouths you have to feed in a country—the population! Reading: じんこう.' },
+      { id: 'v1_oneday', level: 1, type: 'vocab', char: '一日', meanings: ['one day', 'first of month'], readings: ['いちにち', 'ついたち'], mnemonic: 'One (一) + Day (日) = one day! Put the readings together to get いちにち.' },
+
+      // --- LEVEL 2 RADICALS (4) ---
+      { id: 'r2_tree', level: 2, type: 'radical', char: '木', meanings: ['tree'], readings: [], mnemonic: 'A straight trunk with branches stretching down to the left and right. It looks just like a classic tree!' },
+      { id: 'r2_water', level: 2, type: 'radical', char: '水', meanings: ['water'], readings: [], mnemonic: 'A central river current with splashes spraying off both sides. That is definitely water.' },
+      { id: 'r2_fire', level: 2, type: 'radical', char: '火', meanings: [], readings: [], meanings: ['fire'], mnemonic: 'A person waving their arms frantically with sparks flying off their shoulders—they are near a fire!' },
+      { id: 'r2_dirt', level: 2, type: 'radical', char: '土', meanings: ['dirt', 'earth'], readings: [], mnemonic: 'A little cross sprout sticking straight out of the ground (一). That is the dirt!' },
+
+      // --- LEVEL 2 KANJI (5) ---
+      { id: 'k2_moon', level: 2, type: 'kanji', char: '月', meanings: ['moon', 'month'], readings: ['げつ', 'がつ', 'つき'], mnemonic: 'The moon radical is the kanji for moon and month. You get (げつ) to gaze at the full moon tonight.' },
+      { id: 'k2_tree', level: 2, type: 'kanji', char: '木', meanings: ['tree', 'wood'], readings: ['もく', 'き'], mnemonic: 'A simple tree. Remember the reading by unlocking it with a key (き) hidden inside the bark.' },
+      { id: 'k2_water', level: 2, type: 'kanji', char: '水', meanings: ['water'], readings: ['すい', 'みず'], mnemonic: 'Cool, sweet (すい) water splashing all around. In native Japanese, water is みず.' },
+      { id: 'k2_fire', level: 2, type: 'kanji', char: '火', meanings: ['fire'], readings: ['か', 'ひ'], mnemonic: 'A roaring fire! A car (か) almost drove straight into the campfire, so you yelled "He!" (ひ) to stop it.' },
+      { id: 'k2_dirt', level: 2, type: 'kanji', char: '土', meanings: ['dirt', 'soil', 'earth'], readings: ['ど', 'つち'], mnemonic: 'Digging into the dirt with your bare hands makes you feel like dough (ど). In native Japanese, it is つち.' },
+
+      // --- LEVEL 2 VOCABULARY (5) ---
+      { id: 'v2_moon', level: 2, type: 'vocab', char: '月', meanings: ['moon'], readings: ['つき'], mnemonic: 'When Moon stands alone as a vocabulary word, it uses the kun’yomi reading つき.' },
+      { id: 'v2_tree', level: 2, type: 'vocab', char: '木', meanings: ['tree'], readings: ['き'], mnemonic: 'When Tree stands alone as a word, it is simply き (key).' },
+      { id: 'v2_water', level: 2, type: 'vocab', char: '水', meanings: ['water'], readings: ['みず'], mnemonic: 'Ask for a glass of cold water in Japan: みず!' },
+      { id: 'v2_fire', level: 2, type: 'vocab', char: '火', meanings: ['fire'], readings: ['ひ'], mnemonic: 'A single flame or fire is read ひ.' },
+      { id: 'v2_dirt', level: 2, type: 'vocab', char: '土', meanings: ['soil', 'dirt'], readings: ['つち'], mnemonic: 'The earthy ground outside is called つち.' },
+    ];
+
+    // =========================================================================
+    // 2. ROMAJI -> HIRAGANA CONVERTER (WanaKana-style)
+    // =========================================================================
+    const ROMAJI_MAP = {
+      kya:'きゃ',kyu:'きゅ',kyo:'きょ',sha:'しゃ',shu:'しゅ',sho:'しょ',cha:'ちゃ',chu:'ちゅ',cho:'ちょ',
+      nya:'にゃ',nyu:'にゅ',nyo:'にょ',hya:'ひゃ',hyu:'ひゅ',hyo:'ひょ',mya:'みゃ',myu:'みゅ',myo:'みょ',
+      rya:'りゃ',ryu:'りゅ',ryo:'りょ',gya:'ぎゃ',gyu:'ぎゅ',gyo:'ぎょ',ja:'じゃ',ju:'じゅ',jo:'じょ',
+      bya:'びゃ',byu:'びゅ',byo:'びょ',pya:'ぴゃ',pyu:'ぴゅ',pyo:'ぴょ',
+      shi:'し',chi:'ち',tsu:'つ',fu:'ふ',
+      ka:'か',ki:'き',ku:'く',ke:'け',ko:'こ',
+      sa:'さ',si:'し',su:'す',se:'せ',so:'そ',
+      ta:'た',ti:'ち',tu:'つ',te:'て',to:'と',
+      na:'な',ni:'に',nu:'ぬ',ne:'ね',no:'の',
+      ha:'は',hi:'ひ',hu:'ふ',he:'へ',ho:'ほ',
+      ma:'ま',mi:'み',mu:'む',me:'め',mo:'も',
+      ya:'や',yu:'ゆ',yo:'よ',
+      ra:'ら',ri:'り',ru:'る',re:'れ',ro:'ろ',
+      wa:'わ',wo:'を',
+      ga:'が',gi:'ぎ',gu:'ぐ',ge:'げ',go:'ご',
+      za:'ざ',zi:'じ',ji:'じ',zu:'ず',ze:'ぜ',zo:'ぞ',
+      da:'だ',di:'ぢ',du:'づ',de:'で',do:'ど',
+      ba:'ば',bi:'び',bu:'ぶ',be:'べ',bo:'ぼ',
+      pa:'ぱ',pi:'ぴ',pu:'ぷ',pe:'ぺ',po:'ぽ',
+      a:'あ',i:'い',u:'う',e:'え',o:'お',
+      nn:'ん'
+    };
+
+    function toHiragana(input) {
+      let s = input.toLowerCase();
+      let out = '';
+      let i = 0;
+      while (i < s.length) {
+        // Double consonant -> っ (except n)
+        if (i + 1 < s.length && s[i] === s[i + 1] && /[bcdfghjklmpqrstvwxyz]/.test(s[i])) {
+          if (s[i] === 'n') {
+            out += 'ん';
+            i += 2;
+            continue;
+          }
+          out += 'っ';
+          i += 1;
+          continue;
+        }
+        // Check 3-char, 2-char, 1-char matches
+        let matched = false;
+        for (let len = 3; len >= 1; len--) {
+          if (i + len <= s.length) {
+            const chunk = s.slice(i, i + len);
+            if (ROMAJI_MAP[chunk]) {
+              out += ROMAJI_MAP[chunk];
+              i += len;
+              matched = true;
+              break;
+            }
+          }
+        }
+        if (matched) continue;
+        // Single 'n' before non-vowel/non-y
+        if (s[i] === 'n' && i + 1 < s.length && !/[aiueoyn]/.test(s[i + 1])) {
+          out += 'ん';
+          i += 1;
+          continue;
+        }
+        out += s[i];
+        i += 1;
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // 3. STATE & SRS PERSISTENCE (localStorage)
+    // =========================================================================
+    const STORAGE_KEY = 'kanjikani_srs_v1';
+
+    // SRS stage intervals in hours (stage 0 = lesson, 1-4 = apprentice, 5-6 = guru, 7 = master, 8 = enlightened, 9 = burned)
+    const SRS_INTERVALS_HRS = {
+      1: 4,
+      2: 8,
+      3: 24,
+      4: 48,
+      5: 168,   // 1 week
+      6: 336,   // 2 weeks
+      7: 720,   // 1 month
+      8: 2880,  // 4 months
+      9: 999999 // Burned
+    };
+
+    function getStageLabel(stage) {
+      if (stage === 0) return { label: 'Lesson', color: 'bg-zinc-500' };
+      if (stage <= 4) return { label: `Apprentice ${stage}`, color: 'bg-apprentice' };
+      if (stage <= 6) return { label: `Guru ${stage - 4}`, color: 'bg-guru' };
+      if (stage === 7) return { label: 'Master', color: 'bg-master' };
+      if (stage === 8) return { label: 'Enlightened', color: 'bg-enlightened' };
+      return { label: 'Burned', color: 'bg-burned' };
+    }
+
+    function createInitialState() {
+      const progress = {};
+      const now = Date.now();
+      ITEMS.forEach((item, idx) => {
+        // Seed initial state so Dashboard, Lessons, AND Reviews are all immediately usable!
+        if (idx < 6) {
+          // 6 items already due for Review (Apprentice 1)
+          progress[item.id] = { stage: 1, nextReview: now - 1000 };
+        } else if (idx >= 6 && idx < 11) {
+          // 5 items in Guru for nice dashboard stats
+          progress[item.id] = { stage: 5, nextReview: now + 86400000 };
+        } else if (idx === 11) {
+          // 1 Master item
+          progress[item.id] = { stage: 7, nextReview: now + 86400000 * 5 };
+        } else {
+          // Remaining items in Lessons queue
+          progress[item.id] = { stage: 0, nextReview: 0 };
+        }
+      });
+      return { progress };
+    }
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.progress) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not load state from localStorage:', e);
+      }
+      return createInitialState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    function getLessonItems() {
+      return ITEMS.filter(it => (appState.progress[it.id]?.stage ?? 0) === 0);
+    }
+
+    function getReviewItems() {
+      const now = Date.now();
+      return ITEMS.filter(it => {
+        const p = appState.progress[it.id];
+        return p && p.stage > 0 && p.stage < 9 && p.nextReview <= now;
+      });
+    }
+
+    // Current UI/session state
+    let lessonBatch = [];
+    let lessonIdx = 0;
+
+    let reviewQueue = [];
+    let currentQ = null;
+    let awaitingNext = false;
+    let sessionStats = { correct: 0, incorrect: 0, totalInitial: 0 };
+
+    // =========================================================================
+    // 4. VIEW SWITCHING & TOASTS
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-zinc-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg animate-pop ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function switchView(viewName) {
+      ['dashboard', 'lessons', 'reviews', 'curriculum'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === viewName;
+        btn.classList.toggle('bg-zinc-100', active);
+        btn.classList.toggle('text-zinc-900', active);
+        btn.classList.toggle('text-zinc-600', !active);
+      });
+      if (viewName === 'dashboard') renderDashboard();
+      if (viewName === 'curriculum') renderCurriculum();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 5. DASHBOARD RENDERING
+    // =========================================================================
+    function renderDashboard() {
+      const lessons = getLessonItems();
+      const reviews = getReviewItems();
+
+      document.getElementById('nav-lesson-badge').textContent = lessons.length;
+      document.getElementById('nav-review-badge').textContent = reviews.length;
+      document.getElementById('dash-lesson-count').textContent = lessons.length;
+      document.getElementById('dash-review-count').textContent = reviews.length;
+
+      let counts = { apprentice: 0, guru: 0, master: 0, enlightened: 0, burned: 0 };
+      ITEMS.forEach(it => {
+        const st = appState.progress[it.id]?.stage ?? 0;
+        if (st >= 1 && st <= 4) counts.apprentice++;
+        else if (st === 5 || st === 6) counts.guru++;
+        else if (st === 7) counts.master++;
+        else if (st === 8) counts.enlightened++;
+        else if (st === 9) counts.burned++;
+      });
+
+      document.getElementById('srs-apprentice').textContent = counts.apprentice;
+      document.getElementById('srs-guru').textContent = counts.guru;
+      document.getElementById('srs-master').textContent = counts.master;
+      document.getElementById('srs-enlightened').textContent = counts.enlightened;
+      document.getElementById('srs-burned').textContent = counts.burned;
+
+      // Determine current level (1 until 80%+ of Level 1 kanji passed to Guru)
+      const lvl1Kanji = ITEMS.filter(i => i.level === 1 && i.type === 'kanji');
+      const lvl1KanjiPassed = lvl1Kanji.filter(i => (appState.progress[i.id]?.stage ?? 0) >= 5).length;
+      const currentLevel = lvl1KanjiPassed >= Math.ceil(lvl1Kanji.length * 0.8) ? 2 : 1;
+
+      document.getElementById('nav-level').textContent = currentLevel;
+      document.getElementById('prog-level-title').textContent = currentLevel;
+
+      const rads = ITEMS.filter(i => i.level === currentLevel && i.type === 'radical');
+      const radsPassed = rads.filter(i => (appState.progress[i.id]?.stage ?? 0) >= 5).length;
+      const kanjis = ITEMS.filter(i => i.level === currentLevel && i.type === 'kanji');
+      const kanjisPassed = kanjis.filter(i => (appState.progress[i.id]?.stage ?? 0) >= 5).length;
+
+      document.getElementById('prog-radicals-label').textContent = `${radsPassed} / ${rads.length}`;
+      document.getElementById('prog-radicals-bar').style.width = `${rads.length ? Math.round((radsPassed / rads.length) * 100) : 0}%`;
+      document.getElementById('prog-kanji-label').textContent = `${kanjisPassed} / ${kanjis.length}`;
+      document.getElementById('prog-kanji-bar').style.width = `${kanjis.length ? Math.round((kanjisPassed / kanjis.length) * 100) : 0}%`;
+    }
+
+    function unlockExtraReviews() {
+      const now = Date.now() - 1000;
+      let count = 0;
+      ITEMS.forEach(it => {
+        const p = appState.progress[it.id];
+        if (p && p.stage > 0 && p.stage < 9) {
+          p.nextReview = now;
+          count++;
+        }
+      });
+      saveState();
+      renderDashboard();
+      showToast(`${count} learned items added to your Review queue!`, 'success');
+    }
+
+    function confirmReset() {
+      appState = createInitialState();
+      saveState();
+      renderDashboard();
+      showToast('Progress reset to default starter state.', 'info');
+    }
+
+    // =========================================================================
+    // 6. LESSONS FLOW
+    // =========================================================================
+    function startLessons() {
+      switchView('lessons');
+      const available = getLessonItems();
+      if (available.length === 0) {
+        document.getElementById('lesson-empty').classList.remove('hidden');
+        document.getElementById('lesson-active').classList.add('hidden');
+        return;
+      }
+      document.getElementById('lesson-empty').classList.add('hidden');
+      document.getElementById('lesson-active').classList.remove('hidden');
+      lessonBatch = available.slice(0, 5);
+      lessonIdx = 0;
+      renderLessonCard();
+    }
+
+    function getTypeColorClass(type) {
+      if (type === 'radical') return 'bg-radical';
+      if (type === 'kanji') return 'bg-kanji';
+      return 'bg-vocab';
+    }
+
+    function renderLessonCard() {
+      const item = lessonBatch[lessonIdx];
+      document.getElementById('lesson-index').textContent = lessonIdx + 1;
+      document.getElementById('lesson-total').textContent = lessonBatch.length;
+
+      const banner = document.getElementById('lesson-banner');
+      banner.className = `rounded-2xl text-white p-8 sm:p-12 text-center shadow-md transition-colors duration-300 ${getTypeColorClass(item.type)}`;
+
+      document.getElementById('lesson-type-badge').textContent = `${item.type} · Level ${item.level}`;
+      document.getElementById('lesson-char').textContent = item.char;
+      const primaryMeaning = item.meanings[0].replace(/\b\w/g, c => c.toUpperCase());
+      document.getElementById('lesson-meaning-title').textContent = primaryMeaning;
+      document.getElementById('lesson-meaning-detail').textContent = item.meanings.join(', ');
+
+      const readingSub = document.getElementById('lesson-reading-sub');
+      const readingDetail = document.getElementById('lesson-reading-detail');
+      if (item.readings.length > 0) {
+        readingSub.textContent = item.readings.join(' / ');
+        readingDetail.textContent = item.readings.join(' / ');
+      } else {
+        readingSub.textContent = '';
+        readingDetail.textContent = 'No reading (Radical)';
+      }
+
+      document.getElementById('lesson-mnemonic').textContent = item.mnemonic;
+
+      // Dots
+      const dots = document.getElementById('lesson-dots');
+      dots.innerHTML = lessonBatch.map((_, i) =>
+        `<button onclick="lessonIdx=${i};renderLessonCard()" class="w-2.5 h-2.5 rounded-full transition ${i === lessonIdx ? 'bg-zinc-900 scale-125' : 'bg-zinc-300 hover:bg-zinc-400'}"></button>`
+      ).join('');
+
+      document.getElementById('lesson-prev-btn').disabled = lessonIdx === 0;
+      const nextBtn = document.getElementById('lesson-next-btn');
+      if (lessonIdx === lessonBatch.length - 1) {
+        nextBtn.textContent = 'Start Quiz →';
+        nextBtn.className = 'px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow transition';
+      } else {
+        nextBtn.textContent = 'Next →';
+        nextBtn.className = 'px-6 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold shadow transition';
+      }
+    }
+
+    function prevLesson() {
+      if (lessonIdx > 0) {
+        lessonIdx--;
+        renderLessonCard();
+      }
+    }
+
+    function nextLesson() {
+      if (lessonIdx < lessonBatch.length - 1) {
+        lessonIdx++;
+        renderLessonCard();
+      } else {
+        // Graduate batch into Apprentice 1 and immediately quiz them!
+        const now = Date.now() - 1000;
+        lessonBatch.forEach(item => {
+          appState.progress[item.id] = { stage: 1, nextReview: now };
+        });
+        saveState();
+        showToast(`Unlocked ${lessonBatch.length} new items for your quiz!`, 'success');
+        startReviews(lessonBatch);
+      }
+    }
+
+    // =========================================================================
+    // 7. REVIEWS / QUIZ FLOW
+    // =========================================================================
+    function startReviews(specificItems = null) {
+      switchView('reviews');
+      const items = specificItems || getReviewItems();
+      document.getElementById('review-summary').classList.add('hidden');
+
+      if (items.length === 0) {
+        document.getElementById('review-empty').classList.remove('hidden');
+        document.getElementById('review-active').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('review-empty').classList.add('hidden');
+      document.getElementById('review-active').classList.remove('hidden');
+
+      // Build questions: Meaning for all, Reading for Kanji & Vocab
+      reviewQueue = [];
+      items.forEach(item => {
+        reviewQueue.push({ item, qType: 'meaning' });
+        if (item.readings.length > 0) {
+          reviewQueue.push({ item, qType: 'reading' });
+        }
+      });
+
+      // Shuffle
+      reviewQueue.sort(() => Math.random() - 0.5);
+      sessionStats = { correct: 0, incorrect: 0, totalInitial: reviewQueue.length };
+      awaitingNext = false;
+      loadNextQuestion();
+    }
+
+    function loadNextQuestion() {
+      if (reviewQueue.length === 0) {
+        document.getElementById('review-active').classList.add('hidden');
+        document.getElementById('review-summary').classList.remove('hidden');
+        document.getElementById('sum-correct').textContent = sessionStats.correct;
+        document.getElementById('sum-incorrect').textContent = sessionStats.incorrect;
+        const total = sessionStats.correct + sessionStats.incorrect;
+        const acc = total ? Math.round((sessionStats.correct / total) * 100) : 100;
+        document.getElementById('sum-accuracy').textContent = `${acc}%`;
+        renderDashboard();
+        return;
+      }
+
+      currentQ = reviewQueue[0];
+      awaitingNext = false;
+
+      const { item, qType } = currentQ;
+      const done = sessionStats.totalInitial - reviewQueue.length;
+      const pct = Math.max(0, Math.min(100, Math.round((done / Math.max(1, sessionStats.totalInitial)) * 100)));
+      document.getElementById('review-progress-bar').style.width = `${pct}%`;
+      document.getElementById('review-remaining').textContent = reviewQueue.length;
+
+      document.getElementById('review-banner').className = `py-12 sm:py-16 px-4 text-center text-white transition-colors duration-300 ${getTypeColorClass(item.type)}`;
+      document.getElementById('review-type-pill').textContent = item.type;
+      document.getElementById('review-char').textContent = item.char;
+
+      const promptBar = document.getElementById('review-prompt-bar');
+      document.getElementById('review-prompt-type').textContent = item.type;
+      document.getElementById('review-prompt-question').textContent = qType;
+
+      const input = document.getElementById('review-input');
+      input.value = '';
+      input.disabled = false;
+      input.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-900', 'border-rose-500', 'bg-rose-50', 'text-rose-900', 'animate-shake');
+      input.classList.add('border-zinc-300');
+
+      if (qType === 'reading') {
+        promptBar.className = 'py-2.5 px-4 text-center text-sm font-bold uppercase tracking-wider border-b border-zinc-200 bg-zinc-900 text-white';
+        input.placeholder = '答え (Romaji → ひらがな)';
+        input.classList.add('font-jp');
+        document.getElementById('review-hint-line').innerHTML = 'Reading mode: type romaji (e.g. <strong>ichi</strong>, <strong>mizu</strong>) to auto-convert to hiragana.';
+      } else {
+        promptBar.className = 'py-2.5 px-4 text-center text-sm font-bold uppercase tracking-wider border-b border-zinc-200 bg-zinc-100 text-zinc-800';
+        input.placeholder = 'Your English Response';
+        input.classList.remove('font-jp');
+        document.getElementById('review-hint-line').innerHTML = 'Meaning mode: type the English meaning and press <strong>Enter</strong>.';
+      }
+
+      document.getElementById('review-feedback').classList.add('hidden');
+      document.getElementById('review-info-drawer').classList.add('hidden');
+      document.getElementById('review-submit-btn').classList.remove('hidden');
+
+      setTimeout(() => input.focus(), 50);
+    }
+
+    // Real-time romaji -> hiragana listener
+    document.getElementById('review-input').addEventListener('input', function () {
+      if (currentQ && currentQ.qType === 'reading') {
+        const converted = toHiragana(this.value);
+        if (converted !== this.value) {
+          this.value = converted;
+        }
+      }
+    });
+
+    function handleReviewSubmit(e) {
+      e.preventDefault();
+      if (awaitingNext) {
+        nextReviewQuestion();
+        return;
+      }
+      const input = document.getElementById('review-input');
+      const rawAns = input.value.trim().toLowerCase();
+      if (!rawAns) return;
+
+      const { item, qType } = currentQ;
+      let isCorrect = false;
+      let expected = '';
+
+      if (qType === 'meaning') {
+        isCorrect = item.meanings.some(m => m.toLowerCase() === rawAns);
+        expected = item.meanings.join(', ');
+      } else {
+        const finalHira = toHiragana(rawAns);
+        isCorrect = item.readings.some(r => r === finalHira || r === rawAns);
+        expected = item.readings.join(' / ');
+      }
+
+      input.disabled = true;
+      document.getElementById('review-submit-btn').classList.add('hidden');
+      awaitingNext = true;
+
+      const fb = document.getElementById('review-feedback');
+      const fbTitle = document.getElementById('review-feedback-title');
+      const fbDetail = document.getElementById('review-feedback-detail');
+      fb.classList.remove('hidden');
+
+      // Populate info drawer
+      document.getElementById('info-meaning').textContent = item.meanings.join(', ');
+      document.getElementById('info-reading').textContent = item.readings.length ? item.readings.join(' / ') : '— (Radical)';
+      document.getElementById('info-mnemonic').textContent = item.mnemonic;
+
+      const p = appState.progress[item.id] || { stage: 1, nextReview: Date.now() };
+
+      if (isCorrect) {
+        sessionStats.correct++;
+        input.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+        fb.className = 'px-6 py-4 text-center border-t bg-emerald-50 border-emerald-200 text-emerald-900';
+        fbTitle.textContent = '✓ Correct!';
+        // Advance SRS stage
+        p.stage = Math.min(9, p.stage + 1);
+        p.nextReview = Date.now() + (SRS_INTERVALS_HRS[p.stage] || 4) * 3600 * 1000;
+        appState.progress[item.id] = p;
+        fbDetail.textContent = `Advanced to ${getStageLabel(p.stage).label}`;
+        reviewQueue.shift(); // Remove from queue
+      } else {
+        sessionStats.incorrect++;
+        input.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-900', 'animate-shake');
+        fb.className = 'px-6 py-4 text-center border-t bg-rose-50 border-rose-200 text-rose-900';
+        fbTitle.textContent = '✕ Not quite!';
+        fbDetail.innerHTML = `Correct answer: <strong>${expected}</strong>`;
+        // Drop SRS stage slightly & re-queue
+        p.stage = Math.max(1, p.stage - 1);
+        p.nextReview = Date.now();
+        appState.progress[item.id] = p;
+        const missed = reviewQueue.shift();
+        reviewQueue.push(missed);
+      }
+      saveState();
+    }
+
+    function nextReviewQuestion() {
+      loadNextQuestion();
+    }
+
+    function toggleReviewInfo() {
+      document.getElementById('review-info-drawer').classList.toggle('hidden');
+    }
+
+    // Allow pressing Enter globally when awaitingNext is true
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && awaitingNext && !document.getElementById('view-reviews').classList.contains('hidden')) {
+        e.preventDefault();
+        nextReviewQuestion();
+      }
+    });
+
+    // =========================================================================
+    // 8. CURRICULUM BROWSER & MODAL
+    // =========================================================================
+    function renderCurriculum() {
+      const lvl = document.getElementById('filter-level').value;
+      const type = document.getElementById('filter-type').value;
+      const grid = document.getElementById('curriculum-grid');
+
+      const filtered = ITEMS.filter(it => {
+        if (lvl !== 'all' && it.level !== Number(lvl)) return false;
+        if (type !== 'all' && it.type !== type) return false;
+        return true;
+      });
+
+      grid.innerHTML = filtered.map(item => {
+        const st = appState.progress[item.id]?.stage ?? 0;
+        const stageInfo = getStageLabel(st);
+        const bg = getTypeColorClass(item.type);
+        const meaning = item.meanings[0].replace(/\b\w/g, c => c.toUpperCase());
+        return `
+          <button onclick="openModal('${item.id}')" class="group text-left rounded-xl overflow-hidden bg-white border border-zinc-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition focus:outline-none">
+            <div class="${bg} text-white py-5 text-center relative">
+              <span class="absolute top-2 left-2 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-black/20">L${item.level}</span>
+              <div class="font-jp text-4xl font-bold">${item.char}</div>
+            </div>
+            <div class="p-3">
+              <div class="font-bold text-sm text-zinc-900 truncate">${meaning}</div>
+              <div class="flex items-center justify-between mt-1.5">
+                <span class="text-xs font-jp text-zinc-500 truncate">${item.readings[0] || 'Radical'}</span>
+                <span class="text-[10px] font-bold text-white px-1.5 py-0.5 rounded ${stageInfo.color}">${stageInfo.label}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function openModal(id) {
+      const item = ITEMS.find(i => i.id === id);
+      if (!item) return;
+      const st = appState.progress[item.id]?.stage ?? 0;
+      const stageInfo = getStageLabel(st);
+
+      document.getElementById('modal-header').className = `p-8 text-center text-white relative ${getTypeColorClass(item.type)}`;
+      document.getElementById('modal-type').textContent = `${item.type} · Level ${item.level}`;
+      document.getElementById('modal-char').textContent = item.char;
+      document.getElementById('modal-meaning').textContent = item.meanings.join(', ').replace(/\b\w/g, c => c.toUpperCase());
+
+      const badge = document.getElementById('modal-srs-badge');
+      badge.textContent = stageInfo.label;
+      badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold text-white ${stageInfo.color}`;
+
+      const readingRow = document.getElementById('modal-reading-row');
+      if (item.readings.length > 0) {
+        readingRow.classList.remove('hidden');
+        document.getElementById('modal-reading').textContent = item.readings.join(' / ');
+      } else {
+        readingRow.classList.add('hidden');
+      }
+
+      document.getElementById('modal-mnemonic').textContent = item.mnemonic;
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('item-modal').classList.add('hidden');
+    }
+
+    // Initialize app on load
+    window.addEventListener('DOMContentLoaded', () => {
+      switchView('dashboard');
+    });
+  </script>
+</body>
+</html>
