@@ -92,4 +92,677 @@
 
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         <div class="bg-white rounded-xl p-4 shadow-sm border-b-4 border-pink-500 text-center">
-          <div class="text-2xl font-extrabold text-gray-900" id
+          <div class="text-2xl font-extrabold text-gray-900" id="srs-apprentice">0</div>
+          <div class="text-xs font-bold text-gray-500 uppercase mt-1">Apprentice</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border-b-4 border-purple-600 text-center">
+          <div class="text-2xl font-extrabold text-gray-900" id="srs-guru">0</div>
+          <div class="text-xs font-bold text-gray-500 uppercase mt-1">Guru</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border-b-4 border-blue-600 text-center">
+          <div class="text-2xl font-extrabold text-gray-900" id="srs-master">0</div>
+          <div class="text-xs font-bold text-gray-500 uppercase mt-1">Master</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border-b-4 border-sky-500 text-center">
+          <div class="text-2xl font-extrabold text-gray-900" id="srs-enlightened">0</div>
+          <div class="text-xs font-bold text-gray-500 uppercase mt-1">Enlightened</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border-b-4 border-gray-800 text-center col-span-2 sm:col-span-1">
+          <div class="text-2xl font-extrabold text-gray-900" id="srs-burned">0</div>
+          <div class="text-xs font-bold text-gray-500 uppercase mt-1">Burned</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-lg text-gray-800">Level-Fortschritt (<span id="progressLevelLabel">JLPT N5</span>)</h3>
+          <span class="text-sm font-semibold text-gray-500" id="progressSummaryText">0 / 0 gelernt</span>
+        </div>
+        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+          <div id="kanjiProgressBar" class="bg-pink-600 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LESSONS -->
+    <section id="view-lessons" class="hidden max-w-3xl mx-auto">
+      <div id="lessonEmpty" class="hidden bg-white rounded-2xl p-10 text-center shadow-sm border border-gray-200">
+        <h2 class="text-2xl font-bold text-gray-800">Alle Lessons abgeschlossen!</h2>
+        <p class="text-gray-500 mt-2">Wechsle oben das JLPT-Level oder gehe zu deinen Reviews.</p>
+        <button type="button" onclick="switchView('dashboard')" class="mt-4 px-5 py-2.5 bg-gray-900 text-white rounded-xl font-bold">Zum Dashboard</button>
+      </div>
+
+      <div id="lessonCard" class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-200">
+        <div id="lessonHeader" class="bg-kanji text-white py-12 px-6 text-center relative">
+          <span id="lessonTypeBadge" class="absolute top-4 left-4 text-xs uppercase font-bold tracking-wider bg-black/20 px-3 py-1 rounded-full">Kanji</span>
+          <span id="lessonCounter" class="absolute top-4 right-4 text-xs font-bold bg-black/20 px-3 py-1 rounded-full">1 / 5</span>
+          <div id="lessonChar" class="jp-font text-7xl md:text-8xl font-black drop-shadow">日</div>
+          <div id="lessonMeaning" class="text-2xl font-bold mt-4">Sun, Day</div>
+        </div>
+
+        <div class="p-6 space-y-5">
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Lesung (On'yomi / Kun'yomi)</h4>
+            <p id="lessonReading" class="jp-font text-xl font-bold text-gray-900 mt-1">にち, ひ</p>
+          </div>
+
+          <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-sm font-bold text-gray-800">Eselsbrücke (Meaning &amp; Reading)</h4>
+              <button type="button" onclick="generateAiMnemonic(currentLessonItem(), 'lesson')" id="lessonAiBtn" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg">✨ Mit KI generieren</button>
+            </div>
+            <div id="lessonAiMnemonic" class="text-sm text-gray-700 leading-relaxed whitespace-pre-line hidden bg-indigo-50 border border-indigo-100 rounded-lg p-3"></div>
+            <div>
+              <label class="text-xs font-semibold text-gray-500">Meine eigene Eselsbrücke / Notiz:</label>
+              <textarea id="lessonCustomMnemonic" rows="2" onblur="saveCustomMnemonic(currentLessonItem()?.id, this.value)" placeholder="Eigene Merkhilfe hier eintragen..." class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"></textarea>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2">
+            <button type="button" onclick="prevLesson()" class="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-gray-700 text-sm">← Zurück</button>
+            <button type="button" onclick="completeCurrentLesson()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold text-white text-sm shadow">✓ Gelernt</button>
+            <button type="button" onclick="nextLesson()" class="px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 font-bold text-white text-sm">Weiter →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REVIEWS -->
+    <section id="view-reviews" class="hidden max-w-2xl mx-auto">
+      <div id="reviewEmpty" class="hidden bg-white rounded-2xl p-10 text-center shadow-sm border border-gray-200">
+        <h2 class="text-2xl font-bold text-gray-800">Keine fälligen Reviews!</h2>
+        <p class="text-gray-500 mt-2">Lerne zuerst neue Lessons oder schau später wieder vorbei.</p>
+        <button type="button" onclick="switchView('lessons')" class="mt-4 px-5 py-2.5 bg-pink-600 text-white rounded-xl font-bold">Zu den Lessons</button>
+      </div>
+
+      <div id="reviewCard" class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-200">
+        <div class="bg-kanji text-white py-14 px-6 text-center relative">
+          <span class="absolute top-4 left-4 text-xs uppercase font-bold tracking-wider bg-black/20 px-3 py-1 rounded-full">Kanji</span>
+          <span id="reviewCounter" class="absolute top-4 right-4 text-xs font-bold bg-black/20 px-3 py-1 rounded-full">1 offen</span>
+          <div id="reviewChar" class="jp-font text-7xl md:text-8xl font-black drop-shadow">日</div>
+        </div>
+
+        <div id="reviewPromptBar" class="bg-gray-200 text-gray-800 text-center py-2.5 font-bold text-sm uppercase">Meaning</div>
+
+        <div class="p-6 space-y-4">
+          <form onsubmit="submitReviewAnswer(event)" class="flex gap-2">
+            <input id="reviewInput" type="text" autocomplete="off" placeholder="Antwort eingeben..." class="flex-1 text-center text-xl font-semibold border-2 border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-pink-500 jp-font" />
+            <button type="submit" class="px-6 py-3 bg-gray-900 hover:bg-gray-800 text-white font-bold rounded-xl">OK</button>
+          </form>
+
+          <div id="reviewFeedback" class="hidden rounded-xl p-4 text-sm font-semibold"></div>
+
+          <div class="border-t border-gray-200 pt-3">
+            <button type="button" onclick="toggleReviewInfo()" class="text-xs font-bold text-gray-500 hover:text-gray-800 uppercase">▼ Item-Info &amp; Eselsbrücke</button>
+            <div id="reviewInfoDrawer" class="hidden mt-3 space-y-3 bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <div><span class="font-bold text-xs text-gray-500">Bedeutung:</span> <span id="revInfoMeaning" class="text-sm font-bold text-gray-900"></span></div>
+              <div><span class="font-bold text-xs text-gray-500">Lesung:</span> <span id="revInfoReading" class="jp-font text-sm font-bold text-gray-900"></span></div>
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-xs font-bold text-gray-600">Eselsbrücke:</span>
+                <button type="button" onclick="generateAiMnemonic(currentReviewItem?.item, 'review')" id="reviewAiBtn" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg">✨ KI-Eselsbrücke</button>
+              </div>
+              <div id="reviewAiMnemonic" class="hidden text-sm bg-indigo-50 border border-indigo-100 rounded-lg p-2.5 text-gray-700 whitespace-pre-line"></div>
+              <textarea id="reviewCustomMnemonic" rows="2" onblur="saveCustomMnemonic(currentReviewItem?.item?.id, this.value)" placeholder="Eigene Notiz..." class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CURRICULUM -->
+    <section id="view-curriculum" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between gap-3">
+        <span class="text-sm font-bold text-gray-700">JLPT <span id="currLevelLabel">N5</span> Kanji</span>
+        <input id="curriculumSearch" oninput="renderCurriculum()" type="text" placeholder="Suchen (Kanji, Bedeutung, Lesung)..." class="flex-1 max-w-xs text-sm border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-pink-500" />
+      </div>
+      <div id="curriculumGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-2.5"></div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-gray-200 py-4 text-center text-xs text-gray-400">
+    KanjiKani • Data: kanjiapi.dev (KANJIDIC2 / CC BY-SA 4.0)
+  </footer>
+
+  <!-- CLOUD / SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+        <h3 class="text-lg font-extrabold text-gray-900">☁️ Cloud-Sync &amp; Einstellungen</h3>
+        <button type="button" onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none font-bold">&times;</button>
+      </div>
+
+      <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase text-gray-500">Account-Status</span>
+          <span id="authStatusBadge" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">Lokal (offline)</span>
+        </div>
+
+        <div id="authLoggedOutForm" class="space-y-2.5">
+          <input id="authEmail" type="email" placeholder="E-Mail-Adresse" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+          <input id="authPassword" type="password" placeholder="Passwort (min. 6 Zeichen)" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+          <div class="flex gap-2">
+            <button type="button" onclick="supabaseSignIn()" class="flex-1 bg-pink-600 hover:bg-pink-700 text-white font-bold py-2 rounded-lg text-sm">Einloggen</button>
+            <button type="button" onclick="supabaseSignUp()" class="flex-1 bg-gray-800 hover:bg-gray-900 text-white font-bold py-2 rounded-lg text-sm">Registrieren</button>
+          </div>
+        </div>
+
+        <div id="authLoggedInBox" class="hidden space-y-2">
+          <p class="text-sm text-gray-700">Eingeloggt als: <strong id="authUserEmail"></strong></p>
+          <div class="flex gap-2">
+            <button type="button" onclick="syncProgressFromCloud()" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 rounded-lg text-xs">🔄 Synchronisieren</button>
+            <button type="button" onclick="supabaseSignOut()" class="px-4 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 rounded-lg text-xs">Ausloggen</button>
+          </div>
+        </div>
+        <p id="authMessage" class="text-xs text-red-600 font-medium"></p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Supabase Project URL</label>
+          <input id="cfgSupabaseUrl" type="url" placeholder="https://dein-projekt.supabase.co" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Supabase anon / public Key</label>
+          <input id="cfgSupabaseKey" type="text" placeholder="eyJhbGciOi..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+          <p class="text-[11px] text-gray-400 mt-1">Niemals den <code>service_role</code>-Key eintragen.</p>
+        </div>
+        <div class="border-t border-gray-100 pt-3">
+          <label class="block text-xs font-bold text-gray-700 mb-1">Gemini API Key (optional)</label>
+          <input id="cfgGeminiKey" type="password" placeholder="AIza..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+          <p class="text-[11px] text-gray-400 mt-1">Bleibt lokal in deinem Browser gespeichert.</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-lg text-sm font-bold text-gray-600 hover:bg-gray-100">Abbrechen</button>
+        <button type="button" onclick="saveConfig()" class="px-5 py-2 rounded-lg text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG_KEY = 'kanjikani_config_v3';
+    const PROGRESS_KEY = 'kanjikani_progress_v3';
+    const KANJI_API = 'https://kanjiapi.dev/v1/kanji';
+
+    const FALLBACK_ITEMS = [
+      { id: 'k_5_日', type: 'kanji', char: '日', meaning: 'day, sun, Japan', reading: 'ニチ, ジツ / ひ, -び, -か', level: '5' },
+      { id: 'k_5_月', type: 'kanji', char: '月', meaning: 'month, moon', reading: 'ゲツ, ガツ / つき', level: '5' },
+      { id: 'k_5_火', type: 'kanji', char: '火', meaning: 'fire', reading: 'カ / ひ', level: '5' },
+      { id: 'k_5_水', type: 'kanji', char: '水', meaning: 'water', reading: 'スイ / みず', level: '5' },
+      { id: 'k_5_木', type: 'kanji', char: '木', meaning: 'tree, wood', reading: 'ボク, モク / き', level: '5' },
+      { id: 'k_5_金', type: 'kanji', char: '金', meaning: 'gold, money', reading: 'キン, コン / かね', level: '5' },
+      { id: 'k_5_土', type: 'kanji', char: '土', meaning: 'soil, earth', reading: 'ド, ト / つち', level: '5' }
+    ];
+
+    const SRS_INTERVALS = [
+      0,
+      4 * 3600e3,
+      8 * 3600e3,
+      24 * 3600e3,
+      2 * 86400e3,
+      7 * 86400e3,
+      14 * 86400e3,
+      30 * 86400e3,
+      120 * 86400e3,
+      9999 * 86400e3
+    ];
+
+    let config = {};
+    let progress = {};
+    try { config = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}'); } catch (e) {}
+    try { progress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch (e) {}
+
+    let itemsByLevel = {};
+    let currentLevel = '5';
+    let currentView = 'dashboard';
+    let lessonQueue = [];
+    let lessonIdx = 0;
+    let reviewQueue = [];
+    let currentReviewItem = null;
+    let reviewAnswered = false;
+    let sbClient = null;
+    let currentUser = null;
+
+    // --- SETTINGS & SUPABASE ---
+    function openSettingsModal() {
+      document.getElementById('cfgSupabaseUrl').value = config.supabaseUrl || '';
+      document.getElementById('cfgSupabaseKey').value = config.supabaseKey || '';
+      document.getElementById('cfgGeminiKey').value = config.geminiKey || '';
+      document.getElementById('authMessage').textContent = '';
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function saveConfig() {
+      config = {
+        supabaseUrl: document.getElementById('cfgSupabaseUrl').value.trim(),
+        supabaseKey: document.getElementById('cfgSupabaseKey').value.trim(),
+        geminiKey: document.getElementById('cfgGeminiKey').value.trim()
+      };
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+      initSupabase();
+      closeSettingsModal();
+    }
+
+    function initSupabase() {
+      const dot = document.getElementById('cloudStatusDot');
+      if (config.supabaseUrl && config.supabaseKey && window.supabase) {
+        try {
+          sbClient = window.supabase.createClient(config.supabaseUrl, config.supabaseKey);
+          sbClient.auth.getSession().then(({ data }) => {
+            if (data && data.session) {
+              currentUser = data.session.user;
+              updateAuthUI();
+              syncProgressFromCloud();
+            } else {
+              updateAuthUI();
+            }
+          });
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        } catch (e) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-red-400';
+        }
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        updateAuthUI();
+      }
+    }
+
+    function updateAuthUI() {
+      const badge = document.getElementById('authStatusBadge');
+      const outForm = document.getElementById('authLoggedOutForm');
+      const inBox = document.getElementById('authLoggedInBox');
+      if (currentUser) {
+        badge.textContent = 'Verbunden & Sync aktiv';
+        badge.className = 'text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+        outForm.classList.add('hidden');
+        inBox.classList.remove('hidden');
+        document.getElementById('authUserEmail').textContent = currentUser.email;
+      } else {
+        badge.textContent = sbClient ? 'Bereit zum Login' : 'Lokal (offline)';
+        badge.className = sbClient
+          ? 'text-xs font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800'
+          : 'text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+        outForm.classList.remove('hidden');
+        inBox.classList.add('hidden');
+      }
+    }
+
+    async function supabaseSignIn() {
+      if (!sbClient) { document.getElementById('authMessage').textContent = 'Bitte zuerst Supabase URL & anon Key speichern.'; return; }
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error) document.getElementById('authMessage').textContent = error.message;
+      else {
+        currentUser = data.user;
+        document.getElementById('authMessage').textContent = '';
+        updateAuthUI();
+        await syncProgressFromCloud();
+      }
+    }
+
+    async function supabaseSignUp() {
+      if (!sbClient) { document.getElementById('authMessage').textContent = 'Bitte zuerst Supabase URL & anon Key speichern.'; return; }
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const { data, error } = await sbClient.auth.signUp({ email, password });
+      if (error) document.getElementById('authMessage').textContent = error.message;
+      else {
+        document.getElementById('authMessage').textContent = 'Registriert! Falls Bestätigung aktiv ist, E-Mail prüfen.';
+        if (data.user) { currentUser = data.user; updateAuthUI(); }
+      }
+    }
+
+    async function supabaseSignOut() {
+      if (sbClient) await sbClient.auth.signOut();
+      currentUser = null;
+      updateAuthUI();
+    }
+
+    async function syncProgressFromCloud() {
+      if (!sbClient || !currentUser) return;
+      const { data, error } = await sbClient.from('user_progress').select('*').eq('user_id', currentUser.id);
+      if (error) return;
+      data.forEach(row => {
+        progress[row.item_id] = {
+          srs_stage: row.srs_stage || 0,
+          next_review_at: Number(row.next_review_at) || 0,
+          custom_mnemonic: row.custom_mnemonic || '',
+          ai_mnemonic: row.ai_mnemonic || ''
+        };
+      });
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+      renderDashboard();
+      if (currentView === 'curriculum') renderCurriculum();
+    }
+
+    async function saveItemProgress(itemId) {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+      if (!sbClient || !currentUser) return;
+      const p = progress[itemId] || {};
+      await sbClient.from('user_progress').upsert({
+        user_id: currentUser.id,
+        item_id: itemId,
+        srs_stage: p.srs_stage || 0,
+        next_review_at: p.next_review_at || 0,
+        custom_mnemonic: p.custom_mnemonic || '',
+        ai_mnemonic: p.ai_mnemonic || '',
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id,item_id' });
+    }
+
+    // --- DATA LOADER (kanjiapi.dev) ---
+    async function loadJlptLevel(level) {
+      currentLevel = level;
+      if (itemsByLevel[level]) return itemsByLevel[level];
+
+      const banner = document.getElementById('loadingBanner');
+      const bannerText = document.getElementById('loadingText');
+      banner.classList.remove('hidden');
+      bannerText.textContent = `Lade JLPT N${level} Kanji von kanjiapi.dev...`;
+
+      try {
+        const res = await fetch(`${KANJI_API}/jlpt-${level}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const chars = await res.json();
+        const details = await Promise.all(
+          chars.slice(0, 80).map(ch => fetch(`${KANJI_API}/${encodeURIComponent(ch)}`).then(r => r.ok ? r.json() : null).catch(() => null))
+        );
+        const loaded = details.filter(Boolean).map(d => ({
+          id: `k_${level}_${d.kanji}`,
+          type: 'kanji',
+          char: d.kanji,
+          meaning: (d.meanings || []).slice(0, 4).join(', '),
+          reading: [(d.on_readings || []).join(', '), (d.kun_readings || []).join(', ')].filter(Boolean).join(' / '),
+          level
+        }));
+        itemsByLevel[level] = loaded.length ? loaded : FALLBACK_ITEMS;
+      } catch (e) {
+        itemsByLevel[level] = FALLBACK_ITEMS;
+      }
+      banner.classList.add('hidden');
+      return itemsByLevel[level];
+    }
+
+    async function changeJlptLevel(level) {
+      await loadJlptLevel(level);
+      switchView(currentView);
+    }
+
+    function getCurrentItems() { return itemsByLevel[currentLevel] || []; }
+
+    // --- NAVIGATION ---
+    function switchView(view) {
+      currentView = view;
+      ['dashboard', 'lessons', 'reviews', 'curriculum'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        const btn = document.getElementById(`nav-${v}`);
+        if (btn) btn.className = v === view ? 'px-3 py-2 rounded-lg text-pink-600 bg-pink-50' : 'px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100';
+      });
+      if (view === 'dashboard') renderDashboard();
+      if (view === 'lessons') initLessons();
+      if (view === 'reviews') initReviews();
+      if (view === 'curriculum') renderCurriculum();
+    }
+
+    // --- DASHBOARD ---
+    function renderDashboard() {
+      const items = getCurrentItems();
+      const now = Date.now();
+      let lessons = 0, reviews = 0, app = 0, guru = 0, master = 0, enl = 0, burn = 0;
+      items.forEach(item => {
+        const p = progress[item.id];
+        const stage = p ? (p.srs_stage || 0) : 0;
+        if (stage === 0) lessons++;
+        else {
+          if (stage <= 4) app++;
+          else if (stage <= 6) guru++;
+          else if (stage === 7) master++;
+          else if (stage === 8) enl++;
+          else burn++;
+          if (stage < 9 && (!p.next_review_at || p.next_review_at <= now)) reviews++;
+        }
+      });
+      document.getElementById('dashLessonsCount').textContent = lessons;
+      document.getElementById('dashReviewsCount').textContent = reviews;
+      document.getElementById('srs-apprentice').textContent = app;
+      document.getElementById('srs-guru').textContent = guru;
+      document.getElementById('srs-master').textContent = master;
+      document.getElementById('srs-enlightened').textContent = enl;
+      document.getElementById('srs-burned').textContent = burn;
+      document.getElementById('progressLevelLabel').textContent = `JLPT N${currentLevel}`;
+      const learned = items.length - lessons;
+      document.getElementById('progressSummaryText').textContent = `${learned} / ${items.length} gelernt`;
+      document.getElementById('kanjiProgressBar').style.width = items.length ? `${(learned / items.length) * 100}%` : '0%';
+    }
+
+    // --- LESSONS ---
+    function initLessons() {
+      lessonQueue = getCurrentItems().filter(it => !(progress[it.id]?.srs_stage > 0));
+      lessonIdx = 0;
+      renderLessonCard();
+    }
+
+    function currentLessonItem() { return lessonQueue[lessonIdx] || null; }
+
+    function renderLessonCard() {
+      const item = currentLessonItem();
+      if (!item) {
+        document.getElementById('lessonEmpty').classList.remove('hidden');
+        document.getElementById('lessonCard').classList.add('hidden');
+        return;
+      }
+      document.getElementById('lessonEmpty').classList.add('hidden');
+      document.getElementById('lessonCard').classList.remove('hidden');
+      document.getElementById('lessonCounter').textContent = `${lessonIdx + 1} / ${lessonQueue.length}`;
+      document.getElementById('lessonChar').textContent = item.char;
+      document.getElementById('lessonMeaning').textContent = item.meaning;
+      document.getElementById('lessonReading').textContent = item.reading || '—';
+      const p = progress[item.id] || {};
+      const aiBox = document.getElementById('lessonAiMnemonic');
+      if (p.ai_mnemonic) { aiBox.textContent = p.ai_mnemonic; aiBox.classList.remove('hidden'); }
+      else { aiBox.textContent = ''; aiBox.classList.add('hidden'); }
+      document.getElementById('lessonCustomMnemonic').value = p.custom_mnemonic || '';
+    }
+
+    function prevLesson() { if (lessonIdx > 0) { lessonIdx--; renderLessonCard(); } }
+    function nextLesson() { if (lessonIdx < lessonQueue.length - 1) { lessonIdx++; renderLessonCard(); } }
+
+    async function completeCurrentLesson() {
+      const item = currentLessonItem();
+      if (!item) return;
+      if (!progress[item.id]) progress[item.id] = {};
+      progress[item.id].srs_stage = 1;
+      progress[item.id].next_review_at = Date.now();
+      await saveItemProgress(item.id);
+      lessonQueue.splice(lessonIdx, 1);
+      if (lessonIdx >= lessonQueue.length) lessonIdx = Math.max(0, lessonQueue.length - 1);
+      renderLessonCard();
+    }
+
+    // --- REVIEWS ---
+    function initReviews() {
+      const now = Date.now();
+      const due = getCurrentItems().filter(it => {
+        const p = progress[it.id];
+        return p && p.srs_stage >= 1 && p.srs_stage < 9 && (!p.next_review_at || p.next_review_at <= now);
+      });
+      reviewQueue = [];
+      due.forEach(item => {
+        reviewQueue.push({ item, mode: 'meaning' });
+        if (item.reading) reviewQueue.push({ item, mode: 'reading' });
+      });
+      renderReviewCard();
+    }
+
+    function renderReviewCard() {
+      if (reviewQueue.length === 0) {
+        document.getElementById('reviewEmpty').classList.remove('hidden');
+        document.getElementById('reviewCard').classList.add('hidden');
+        return;
+      }
+      document.getElementById('reviewEmpty').classList.add('hidden');
+      document.getElementById('reviewCard').classList.remove('hidden');
+      currentReviewItem = reviewQueue[0];
+      reviewAnswered = false;
+      const item = currentReviewItem.item;
+      document.getElementById('reviewCounter').textContent = `${reviewQueue.length} offen`;
+      document.getElementById('reviewChar').textContent = item.char;
+      const bar = document.getElementById('reviewPromptBar');
+      const input = document.getElementById('reviewInput');
+      if (currentReviewItem.mode === 'reading') {
+        bar.textContent = 'Reading (Lesung)';
+        bar.className = 'bg-gray-900 text-white text-center py-2.5 font-bold text-sm uppercase';
+        input.placeholder = 'z.B. nichi oder hi';
+      } else {
+        bar.textContent = 'Meaning (Bedeutung)';
+        bar.className = 'bg-gray-200 text-gray-800 text-center py-2.5 font-bold text-sm uppercase';
+        input.placeholder = 'Bedeutung auf Englisch...';
+      }
+      input.value = '';
+      input.className = 'flex-1 text-center text-xl font-semibold border-2 border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-pink-500 jp-font';
+      document.getElementById('reviewFeedback').classList.add('hidden');
+      document.getElementById('reviewInfoDrawer').classList.add('hidden');
+      document.getElementById('revInfoMeaning').textContent = item.meaning;
+      document.getElementById('revInfoReading').textContent = item.reading || '—';
+      const p = progress[item.id] || {};
+      const aiBox = document.getElementById('reviewAiMnemonic');
+      if (p.ai_mnemonic) { aiBox.textContent = p.ai_mnemonic; aiBox.classList.remove('hidden'); }
+      else { aiBox.textContent = ''; aiBox.classList.add('hidden'); }
+      document.getElementById('reviewCustomMnemonic').value = p.custom_mnemonic || '';
+      input.focus();
+    }
+
+    async function submitReviewAnswer(e) {
+      e.preventDefault();
+      if (!currentReviewItem) return;
+      if (reviewAnswered) { renderReviewCard(); return; }
+      const input = document.getElementById('reviewInput');
+      const val = input.value.trim().toLowerCase();
+      if (!val) return;
+      const item = currentReviewItem.item;
+      let ok = false;
+      if (currentReviewItem.mode === 'meaning') {
+        const targets = item.meaning.toLowerCase().split(/[,;/]/).map(s => s.trim()).filter(Boolean);
+        ok = targets.some(t => t === val || (val.length >= 3 && t.includes(val)));
+      } else {
+        const hira = romajiToHiragana(val);
+        const targets = item.reading.split(/[,;/\s]+/).map(s => s.trim()).filter(Boolean);
+        ok = targets.some(t => t === val || t === hira);
+      }
+      const fb = document.getElementById('reviewFeedback');
+      fb.classList.remove('hidden');
+      reviewAnswered = true;
+      if (!progress[item.id]) progress[item.id] = { srs_stage: 1 };
+      if (ok) {
+        input.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-800');
+        fb.className = 'rounded-xl p-4 text-sm font-semibold bg-emerald-100 text-emerald-800';
+        fb.textContent = '✓ Richtig! Drücke Enter für das nächste Item.';
+        progress[item.id].srs_stage = Math.min(9, (progress[item.id].srs_stage || 1) + 1);
+        progress[item.id].next_review_at = Date.now() + SRS_INTERVALS[progress[item.id].srs_stage];
+        await saveItemProgress(item.id);
+        reviewQueue.shift();
+      } else {
+        input.classList.add('bg-red-50', 'border-red-500', 'text-red-800', 'shake');
+        fb.className = 'rounded-xl p-4 text-sm font-semibold bg-red-100 text-red-800';
+        fb.textContent = `✗ Falsch. Richtig: ${currentReviewItem.mode === 'meaning' ? item.meaning : item.reading}. Drücke Enter.`;
+        progress[item.id].srs_stage = Math.max(1, (progress[item.id].srs_stage || 1) - 1);
+        progress[item.id].next_review_at = Date.now();
+        await saveItemProgress(item.id);
+        reviewQueue.push(reviewQueue.shift());
+      }
+    }
+
+    function toggleReviewInfo() {
+      document.getElementById('reviewInfoDrawer').classList.toggle('hidden');
+    }
+
+    // --- MNEMONICS ---
+    async function saveCustomMnemonic(itemId, text) {
+      if (!itemId) return;
+      if (!progress[itemId]) progress[itemId] = { srs_stage: 0, next_review_at: 0 };
+      progress[itemId].custom_mnemonic = text;
+      await saveItemProgress(itemId);
+    }
+
+    async function generateAiMnemonic(item, context) {
+      if (!item) return;
+      if (!config.geminiKey) {
+        alert('Bitte trage zuerst deinen Gemini API Key unter "Cloud / Einstellungen" ein.');
+        openSettingsModal();
+        return;
+      }
+      const btn = document.getElementById(context === 'lesson' ? 'lessonAiBtn' : 'reviewAiBtn');
+      const box = document.getElementById(context === 'lesson' ? 'lessonAiMnemonic' : 'reviewAiMnemonic');
+      btn.disabled = true;
+      btn.textContent = '⏳ Generiere...';
+      const prompt = `Erstelle eine kurze Eselsbrücke im WaniKani-Stil auf Deutsch für das Kanji "${item.char}" (Bedeutung: "${item.meaning}", Lesung: "${item.reading}").`;
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(config.geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Keine Antwort erhalten.';
+        if (!progress[item.id]) progress[item.id] = { srs_stage: 0, next_review_at: 0 };
+        progress[item.id].ai_mnemonic = text;
+        await saveItemProgress(item.id);
+        box.textContent = text;
+        box.classList.remove('hidden');
+      } catch (e) {
+        alert('Fehler: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Mit KI generieren';
+      }
+    }
+
+    // --- CURRICULUM ---
+    function renderCurriculum() {
+      document.getElementById('currLevelLabel').textContent = `N${currentLevel}`;
+      const q = (document.getElementById('curriculumSearch').value || '').trim().toLowerCase();
+      const items = getCurrentItems().filter(it => !q || it.char.includes(q) || it.meaning.toLowerCase().includes(q) || it.reading.toLowerCase().includes(q));
+      document.getElementById('curriculumGrid').innerHTML = items.map(it => {
+        const stage = progress[it.id]?.srs_stage || 0;
+        return `
+          <div class="bg-kanji text-white rounded-xl p-3 shadow-sm flex flex-col items-center text-center">
+            <div class="jp-font text-3xl font-black">${it.char}</div>
+            <div class="text-[11px] font-bold mt-1 truncate w-full">${it.meaning}</div>
+            <div class="text-[10px] opacity-80 jp-font truncate w-full">${it.reading || ''}</div>
+            <span class="mt-2 text-[9px] uppercase font-bold bg-black/25 px-2 py-0.5 rounded-full">${stage === 0 ? 'Neu' : `SRS ${stage}`}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function romajiToHiragana(str) {
+      const map = {
+        kya:'きゃ', kyu:'きゅ', kyo:'きょ', sha:'しゃ', shu:'しゅ', sho:'しょ', cha:'ちゃ', chu:'ちゅ', cho:'ちょ',
+        shi:'し', chi:'ち', tsu:'つ', fu:'ふ',
+        ka:'か', ki:'き', ku:'く', ke:'け', ko:'こ', sa:'さ', si:'し', su:'す', se:'せ', so:'そ',
+        ta:'た', ti:'ち', tu:'つ', te:'て', to:'と', na:'な', ni:'に', nu:'ぬ', ne:'ね', no:'の',
+        ha:'は', hi:'ひ', hu:'ふ', he:'へ', ho:'ほ', ma:'ま', mi:'み', mu:'む', me:'め', mo:'も',
+        ya:'や', yu:'ゆ', yo:'よ', ra:'ら', ri:'り', ru:'る', re:'れ', ro:'ろ', wa:'わ', wo:'を', nn:'ん',
+        ga:'が', gi:'ぎ', gu:'ぐ', ge:'げ', go:'ご', za:'ざ', ji:'じ', zu:'ず', ze:'ぜ', zo:'ぞ',
+        da:'だ', de:'で', do:'ど', ba:'ば', bi:'び', bu:'ぶ', be:'べ', bo:'ぼ', pa:'ぱ', pi:'ぴ', pu:'ぷ', pe:'ぺ', po:'ぽ',
+        a:'あ', i:'い', u:'う', e:'え', o:'お', n:'ん'
+      };
+      let out = str.toLowerCase();
+      Object.keys(map).sort((a, b) => b.length - a.length).forEach(k => { out = out.split(k).join(map[k]); });
+      return out;
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      initSupabase();
+      await loadJlptLevel('5');
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>
