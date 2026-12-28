@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KanjiKani – Radikale, Kanji, Vokabeln & Smart SRS</title>
+  <title>KanjiKani – KRADFILE, Kanji, Vokabeln & Smart SRS</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -64,7 +64,7 @@
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
     <div id="loadingBanner" class="hidden mb-4 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-xl text-sm font-medium flex items-center gap-2">
       <svg class="animate-spin h-4 w-4 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-      <span id="loadingText">Lade JLPT-Kanji von kanjiapi.dev...</span>
+      <span id="loadingText">Lade KRADFILE &amp; JLPT-Kanji...</span>
     </div>
 
     <!-- DASHBOARD -->
@@ -113,9 +113,9 @@
       </div>
 
       <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-200 space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between flex-wrap gap-2">
           <h3 class="font-bold text-lg text-gray-800">Level-Fortschritt (<span id="progressLevelLabel">JLPT N5</span>)</h3>
-          <span class="text-sm font-semibold text-gray-500" id="progressSummaryText">0 / 0 gelernt</span>
+          <span id="kradStatusBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">KRADFILE: wird geladen...</span>
         </div>
         <div class="space-y-3">
           <div>
@@ -152,20 +152,20 @@
         <div class="p-6 space-y-5">
           <!-- Visuell getrennte Readings -->
           <div id="lessonReadingBlock" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div id="lessonOnBox" class="bg-pink-50 border border-pink-200 rounded-xl p-3">
+            <div class="bg-pink-50 border border-pink-200 rounded-xl p-3">
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-pink-700">On'yomi (Sino-Japanisch)</div>
               <div id="lessonOnReading" class="flex flex-wrap gap-1.5 mt-2"></div>
             </div>
-            <div id="lessonKunBox" class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Kun'yomi / Lesung</div>
               <div id="lessonKunReading" class="flex flex-wrap gap-1.5 mt-2"></div>
             </div>
           </div>
 
-          <!-- Bestandteile / Kanji Beispiele (WaniKani Style Badges) -->
+          <!-- Bestandteile / Kanji Beispiele (KRADFILE / WaniKani Style) -->
           <div id="lessonRelationsBlock" class="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-2.5">
             <h4 id="lessonRelationsTitle" class="text-sm font-bold text-gray-800">Bestandteile (Radikale)</h4>
-            <div id="lessonRelationsGrid" class="flex flex-wrap gap-3"></div>
+            <div id="lessonRelationsGrid" class="flex flex-wrap gap-2.5"></div>
           </div>
 
           <!-- Eselsbrücken -->
@@ -251,7 +251,7 @@
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="setCurriculumFilter('all')" id="filt-all" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-900 text-white">Alle</button>
-          <button type="button" onclick="setCurriculumFilter('radical')" id="filt-radical" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800">Radikale</button>
+          <button type="button" onclick="setCurriculumFilter('radical')" id="filt-radical" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800">Radikale (<span id="currRadCount">0</span>)</button>
           <button type="button" onclick="setCurriculumFilter('kanji')" id="filt-kanji" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-pink-100 text-pink-800">Kanji (N<span id="currLevelLabel">5</span>)</button>
           <button type="button" onclick="setCurriculumFilter('vocab')" id="filt-vocab" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-100 text-purple-800">Vokabeln</button>
         </div>
@@ -262,7 +262,7 @@
   </main>
 
   <footer class="bg-white border-t border-gray-200 py-4 text-center text-xs text-gray-400">
-    KanjiKani • Data: kanjiapi.dev (KANJIDIC2 / CC BY-SA 4.0)
+    KanjiKani • Data: kanjiapi.dev (KANJIDIC2) &amp; KRADFILE (CC BY-SA 4.0)
   </footer>
 
   <!-- CLOUD / SETTINGS MODAL -->
@@ -321,21 +321,30 @@
   </div>
 
   <script>
-    const CONFIG_KEY = 'kanjikani_config_v4';
-    const PROGRESS_KEY = 'kanjikani_progress_v4';
+    const CONFIG_KEY = 'kanjikani_config_v5';
+    const PROGRESS_KEY = 'kanjikani_progress_v5';
     const KANJI_API = 'https://kanjiapi.dev/v1/kanji';
+    // Offene KRADFILE-JSON-Spiegel (mit automatischem Fallback)
+    const KRADFILE_URLS = [
+      'https://cdn.jsdelivr.net/gh/jamsinclair/open-anki-jlpt-decks@main/kradfile.json',
+      'https://cdn.jsdelivr.net/gh/davidluzgouveia/kanji-data@master/kradfile.json'
+    ];
 
     const BASE_RADICALS = [
-      { id: 'r_木', type: 'radical', char: '木', meaning: 'Baum, Tree', mnemonic: 'Stamm, Äste und Wurzeln – ein Baum.', examples: [{ char: '本', name: 'Book' }, { char: '体', name: 'Body' }, { char: '鉢', name: 'Flower Pot' }] },
-      { id: 'r_日', type: 'radical', char: '日', meaning: 'Sonne, Sun, Tag', mnemonic: 'Ein Fenster, durch das die Sonne scheint.', examples: [{ char: '明', name: 'Bright' }, { char: '早', name: 'Early' }, { char: '時', name: 'Time' }] },
-      { id: 'r_月', type: 'radical', char: '月', meaning: 'Mond, Moon, Monat', mnemonic: 'Eine Mondsichel mit zwei Wolkenstreifen.', examples: [{ char: '明', name: 'Bright' }, { char: '朝', name: 'Morning' }] },
-      { id: 'r_人', type: 'radical', char: '人', meaning: 'Person, Mensch', mnemonic: 'Zwei Beine, die entspannt gehen.', examples: [{ char: '休', name: 'Rest' }, { char: '体', name: 'Body' }] },
-      { id: 'r_亻', type: 'radical', char: '亻', meaning: 'Anführer, Leader, Person', mnemonic: 'Die schmale Seitenform von Person (人).', examples: [{ char: '休', name: 'Rest' }, { char: '体', name: 'Body' }, { char: '何', name: 'What' }] },
-      { id: 'r_水', type: 'radical', char: '水', meaning: 'Wasser, Water', mnemonic: 'Ein Fluss mit Spritzern links und rechts.', examples: [{ char: '泳', name: 'Swim' }, { char: '海', name: 'Sea' }] },
-      { id: 'r_火', type: 'radical', char: '火', meaning: 'Feuer, Fire', mnemonic: 'Eine Person umringt von Flammen.', examples: [{ char: '炎', name: 'Flame' }, { char: '焼', name: 'Burn' }] },
-      { id: 'r_土', type: 'radical', char: '土', meaning: 'Erde, Dirt, Soil', mnemonic: 'Ein Kreuz, das fest im Boden steckt.', examples: [{ char: '地', name: 'Ground' }, { char: '場', name: 'Place' }] },
-      { id: 'r_口', type: 'radical', char: '口', meaning: 'Mund, Mouth', mnemonic: 'Ein geöffneter, viereckiger Mund.', examples: [{ char: '言', name: 'Say' }, { char: '食', name: 'Eat' }, { char: '右', name: 'Right' }] },
-      { id: 'r_一', type: 'radical', char: '一', meaning: 'Boden, Eins, Ground', mnemonic: 'Ein einziger flacher Strich – der Boden.', examples: [{ char: '本', name: 'Book' }, { char: '上', name: 'Above' }] }
+      { id: 'r_木', type: 'radical', char: '木', meaning: 'Baum, Tree', mnemonic: 'Stamm, Äste und Wurzeln – ein Baum.' },
+      { id: 'r_日', type: 'radical', char: '日', meaning: 'Sonne, Sun, Tag', mnemonic: 'Ein Fenster, durch das die Sonne scheint.' },
+      { id: 'r_月', type: 'radical', char: '月', meaning: 'Mond, Moon, Monat', mnemonic: 'Eine Mondsichel mit zwei Wolkenstreifen.' },
+      { id: 'r_人', type: 'radical', char: '人', meaning: 'Person, Mensch', mnemonic: 'Zwei Beine, die entspannt gehen.' },
+      { id: 'r_亻', type: 'radical', char: '亻', meaning: 'Anführer, Leader, Person', mnemonic: 'Die schmale Seitenform von Person (人).' },
+      { id: 'r_水', type: 'radical', char: '水', meaning: 'Wasser, Water', mnemonic: 'Ein Fluss mit Spritzern links und rechts.' },
+      { id: 'r_氵', type: 'radical', char: '氵', meaning: 'Tsunami, Wasser-Tropfen', mnemonic: 'Drei Tropfen links = Wasser / Flüssigkeit.' },
+      { id: 'r_火', type: 'radical', char: '火', meaning: 'Feuer, Fire', mnemonic: 'Eine Person umringt von Flammen.' },
+      { id: 'r_土', type: 'radical', char: '土', meaning: 'Erde, Dirt, Soil', mnemonic: 'Ein Kreuz, das fest im Boden steckt.' },
+      { id: 'r_口', type: 'radical', char: '口', meaning: 'Mund, Mouth', mnemonic: 'Ein geöffneter, viereckiger Mund.' },
+      { id: 'r_一', type: 'radical', char: '一', meaning: 'Boden, Eins, Ground', mnemonic: 'Ein einziger flacher Strich – der Boden.' },
+      { id: 'r_心', type: 'radical', char: '心', meaning: 'Herz, Heart', mnemonic: 'Drei kleine Schläge rund um ein Herz.' },
+      { id: 'r_手', type: 'radical', char: '手', meaning: 'Hand', mnemonic: 'Eine geöffnete Hand mit Fingern.' },
+      { id: 'r_目', type: 'radical', char: '目', meaning: 'Auge, Eye', mnemonic: 'Ein um 90° gedrehtes Auge.' }
     ];
 
     const BASE_VOCAB = [
@@ -347,7 +356,7 @@
       { id: 'v_元気', type: 'vocab', char: '元気', meaning: 'Energetic, Gesund', on: ['げんき'], kun: [], radicals: ['一'], mnemonic: 'Häufige Wendung: Voller Energie!' }
     ];
 
-    const KANJI_COMPONENTS = {
+    const FALLBACK_COMPONENTS = {
       '本': ['木', '一'], '休': ['亻', '木'], '体': ['亻', '木', '一'],
       '明': ['日', '月'], '早': ['日'], '日': ['日'], '月': ['月'],
       '木': ['木'], '水': ['水'], '火': ['火'], '土': ['土'], '人': ['人']
@@ -359,9 +368,41 @@
     try { config = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}'); } catch (e) {}
     try { progress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch (e) {}
 
+    let kradMap = { ...FALLBACK_COMPONENTS };
+    let allRadicals = [...BASE_RADICALS];
     let kanjiByLevel = {}, currentLevel = '5', currentView = 'dashboard', curriculumFilter = 'all';
     let lessonQueue = [], lessonIdx = 0, reviewQueue = [], currentReviewItem = null, reviewAnswered = false;
     let sbClient = null, currentUser = null;
+
+    // --- KRADFILE DYNAMIC LOADER ---
+    async function loadKradfile() {
+      const badge = document.getElementById('kradStatusBadge');
+      for (const url of KRADFILE_URLS) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const json = await res.json();
+          if (json && typeof json === 'object' && Object.keys(json).length > 100) {
+            kradMap = { ...FALLBACK_COMPONENTS, ...json };
+            // Alle eindeutigen Radikale aus der geladenen KRADFILE-Datenbank extrahieren
+            const knownMap = new Map(BASE_RADICALS.map(r => [r.char, r]));
+            const radSet = new Set();
+            Object.values(json).forEach(arr => {
+              if (Array.isArray(arr)) arr.forEach(ch => radSet.add(ch));
+            });
+            allRadicals = Array.from(radSet).map(ch => {
+              if (knownMap.has(ch)) return knownMap.get(ch);
+              return { id: `r_${ch}`, type: 'radical', char: ch, meaning: `Radikal ${ch}`, mnemonic: '' };
+            });
+            badge.textContent = `KRADFILE aktiv (${allRadicals.length} Radikale)`;
+            badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+            return;
+          }
+        } catch (e) {}
+      }
+      badge.textContent = `KRADFILE Fallback (${allRadicals.length} Basis-Radikale)`;
+      badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
+    }
 
     // --- SETTINGS & SUPABASE ---
     function openSettingsModal() {
@@ -468,40 +509,43 @@
           id: `k_${level}_${d.kanji}`, type: 'kanji', char: d.kanji,
           meaning: (d.meanings || []).slice(0, 4).join(', '),
           on: d.on_readings || [], kun: d.kun_readings || [],
-          radicals: KANJI_COMPONENTS[d.kanji] || [],
+          radicals: kradMap[d.kanji] || FALLBACK_COMPONENTS[d.kanji] || [],
           level
         }));
       } catch (e) {
-        kanjiByLevel[level] = [{ id: 'k_5_本', type: 'kanji', char: '本', meaning: 'book, origin', on: ['ホン'], kun: ['もと'], radicals: ['木', '一'], level: '5' }];
+        kanjiByLevel[level] = [{ id: 'k_5_本', type: 'kanji', char: '本', meaning: 'book, origin', on: ['ホン'], kun: ['もと'], radicals: kradMap['本'] || ['木', '一'], level: '5' }];
       }
       banner.classList.add('hidden');
     }
     async function changeJlptLevel(level) { await loadJlptLevel(level); switchView(currentView); }
-    function getCurrentItems() { return [...BASE_RADICALS, ...(kanjiByLevel[currentLevel] || []), ...BASE_VOCAB]; }
+    function getCurrentItems() { return [...allRadicals, ...(kanjiByLevel[currentLevel] || []), ...BASE_VOCAB]; }
 
-    // --- UI HELPERS FOR BADGES & READINGS ---
+    // --- UI HELPERS ---
     function renderReadingChips(containerId, arr, colorClass) {
       const el = document.getElementById(containerId);
       if (!arr || arr.length === 0) { el.innerHTML = '<span class="text-xs text-gray-400">—</span>'; return; }
       el.innerHTML = arr.map(r => `<span class="jp-font text-sm font-bold px-2.5 py-1 rounded-lg border ${colorClass}">${r}</span>`).join('');
     }
     function renderRelations(titleEl, gridEl, item) {
-      if (item.type === 'radical' && item.examples?.length) {
-        titleEl.textContent = 'Kanji-Beispiele mit diesem Radikal';
-        gridEl.innerHTML = item.examples.map(ex => `
+      if (item.type === 'radical') {
+        // Suche Kanji aus dem aktuellen Level, die dieses Radikal enthalten
+        const matches = (kanjiByLevel[currentLevel] || []).filter(k => (kradMap[k.char] || k.radicals || []).includes(item.char)).slice(0, 6);
+        if (!matches.length) return false;
+        titleEl.textContent = 'Kanji-Beispiele mit diesem Radikal (KRADFILE)';
+        gridEl.innerHTML = matches.map(ex => `
           <div class="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 shadow-sm">
             <span class="w-9 h-9 rounded-lg bg-kanji text-white flex items-center justify-center jp-font text-xl font-black">${ex.char}</span>
-            <span class="text-xs font-bold text-gray-800">${ex.name}</span>
+            <span class="text-xs font-bold text-gray-800">${ex.meaning.split(',')[0]}</span>
           </div>
         `).join('');
         return true;
       }
-      const rads = item.radicals || KANJI_COMPONENTS[item.char] || [];
+      const rads = kradMap[item.char] || item.radicals || [];
       if (rads.length) {
-        titleEl.textContent = 'Bestandteile (Radikale)';
+        titleEl.textContent = 'Bestandteile / Radikale (KRADFILE)';
         gridEl.innerHTML = rads.map(rc => {
-          const rObj = BASE_RADICALS.find(x => x.char === rc);
-          const name = rObj ? rObj.meaning.split(',')[0] : 'Radikal';
+          const rObj = allRadicals.find(x => x.char === rc);
+          const name = rObj ? rObj.meaning.split(',')[0] : rc;
           return `
             <div class="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 shadow-sm">
               <span class="w-9 h-9 rounded-lg bg-radical text-white flex items-center justify-center jp-font text-xl font-black">${rc}</span>
@@ -552,7 +596,6 @@
       document.getElementById('srs-enlightened').textContent = enl;
       document.getElementById('srs-burned').textContent = burn;
       document.getElementById('progressLevelLabel').textContent = `JLPT N${currentLevel}`;
-      document.getElementById('progressSummaryText').textContent = `${items.length - lessons} / ${items.length} gelernt`;
       document.getElementById('radicalProgressText').textContent = `${rl} / ${rt}`;
       document.getElementById('radicalProgressBar').style.width = rt ? `${(rl/rt)*100}%` : '0%';
       document.getElementById('kanjiProgressText').textContent = `${kl} / ${kt}`;
@@ -622,14 +665,11 @@
         const p = progress[it.id];
         return p && p.srs_stage >= 1 && p.srs_stage < 9 && (!p.next_review_at || p.next_review_at <= now);
       });
-      // Sortiere: oft falsch + lange her zuerst
       due.sort((a, b) => getReviewPriorityScore(b) - getReviewPriorityScore(a));
       reviewQueue = [];
       due.forEach(item => {
         reviewQueue.push({ item, mode: 'meaning' });
-        if (item.type !== 'radical' && ((item.on?.length) || (item.kun?.length))) {
-          reviewQueue.push({ item, mode: 'reading' });
-        }
+        if (item.type !== 'radical' && ((item.on?.length) || (item.kun?.length))) reviewQueue.push({ item, mode: 'reading' });
       });
       renderReviewCard();
     }
@@ -656,15 +696,11 @@
       const input = document.getElementById('reviewInput');
       if (currentReviewItem.mode === 'reading') {
         bar.textContent = `${catLabel} Reading`;
-        bar.className = item.type === 'kanji'
-          ? 'bg-pink-950 text-white text-center py-3 font-extrabold text-sm uppercase tracking-wide'
-          : 'bg-purple-950 text-white text-center py-3 font-extrabold text-sm uppercase tracking-wide';
+        bar.className = item.type === 'kanji' ? 'bg-pink-950 text-white text-center py-3 font-extrabold text-sm uppercase' : 'bg-purple-950 text-white text-center py-3 font-extrabold text-sm uppercase';
         input.placeholder = 'Lesung in Hiragana/Romaji...';
       } else {
         bar.textContent = item.type === 'radical' ? 'Radical Name' : `${catLabel} Meaning`;
-        bar.className = item.type === 'radical'
-          ? 'bg-sky-900 text-white text-center py-3 font-extrabold text-sm uppercase tracking-wide'
-          : 'bg-gray-200 text-gray-900 text-center py-3 font-extrabold text-sm uppercase tracking-wide';
+        bar.className = item.type === 'radical' ? 'bg-sky-900 text-white text-center py-3 font-extrabold text-sm uppercase' : 'bg-gray-200 text-gray-900 text-center py-3 font-extrabold text-sm uppercase';
         input.placeholder = 'Bedeutung eingeben...';
       }
 
@@ -672,7 +708,6 @@
       input.className = 'flex-1 text-center text-xl font-semibold border-2 border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-pink-500 jp-font';
       document.getElementById('reviewFeedback').classList.add('hidden');
       document.getElementById('reviewInfoDrawer').classList.add('hidden');
-
       document.getElementById('revInfoMeaning').textContent = item.meaning;
       document.getElementById('revReadingsSplit').classList.toggle('hidden', item.type === 'radical');
       document.getElementById('revInfoOn').textContent = (item.on || []).join(', ') || '—';
@@ -770,9 +805,10 @@
     }
     function renderCurriculum() {
       document.getElementById('currLevelLabel').textContent = currentLevel;
+      document.getElementById('currRadCount').textContent = allRadicals.length;
       const q = (document.getElementById('curriculumSearch').value || '').trim().toLowerCase();
       const items = getCurrentItems().filter(it => (curriculumFilter === 'all' || it.type === curriculumFilter) && (!q || it.char.includes(q) || it.meaning.toLowerCase().includes(q)));
-      document.getElementById('curriculumGrid').innerHTML = items.map(it => {
+      document.getElementById('curriculumGrid').innerHTML = items.slice(0, 240).map(it => {
         const bg = it.type === 'radical' ? 'bg-radical' : (it.type === 'kanji' ? 'bg-kanji' : 'bg-vocab');
         const p = progress[it.id] || {};
         return `
@@ -792,7 +828,12 @@
       return out;
     }
 
-    window.addEventListener('DOMContentLoaded', async () => { initSupabase(); await loadJlptLevel('5'); renderDashboard(); });
+    window.addEventListener('DOMContentLoaded', async () => {
+      initSupabase();
+      await loadKradfile();
+      await loadJlptLevel('5');
+      renderDashboard();
+    });
   </script>
 </body>
 </html>
