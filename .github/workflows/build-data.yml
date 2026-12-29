@@ -33,6 +33,8 @@ jobs:
             --radicals-ids raw/japanese-radicals-ids.csv \
             --radicals-meta raw/japanese-radicals.csv \
             --out-dir dist
+      - name: Kompakte App-JSONs erzeugen
+        run: python3 scripts/build_app_data.py --out-dir dist
 
       - name: Offene Komponenten im Log anzeigen
         run: |
@@ -50,3 +52,4 @@ jobs:
           else
             echo "Keine Änderungen in dist/."
           fi
+          git add dist/kanji_components.json dist/mapping_report.json dist/unmapped_components.json dist/app_radicals.json dist/app_kanji.json dist/app_vocab.json
