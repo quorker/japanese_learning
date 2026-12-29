@@ -5,7 +5,7 @@ on:
   push:
     paths:
       - "scripts/build_components.py"
-      - "raw/kanjivg.xml"
+      - "raw/kanjivg-20260714.xml.gz"
       - "raw/japanese-radicals-ids.csv"
       - "raw/japanese-radicals.csv"
       - ".github/workflows/build-data4.yml"
