@@ -72,10 +72,14 @@ def parse_codepoints(raw: str) -> list[str]:
 
 def read_csv_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     with path.open("r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
-        if not reader.fieldnames:
-            raise ValueError(f"Keine Spaltenköpfe in {path}")
-        return list(reader.fieldnames), list(reader)
+        lines = f.read().splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if line.strip()), None)
+    if start is None:
+        raise ValueError(f"Keine Spaltenköpfe in {path} (Datei ist leer)")
+    reader = csv.DictReader(lines[start:])
+    if not reader.fieldnames:
+        raise ValueError(f"Keine Spaltenköpfe in {path}")
+    return list(reader.fieldnames), list(reader)
 
 
 def load_radicals(
