@@ -34,22 +34,19 @@ jobs:
             --radicals-meta raw/japanese-radicals.csv \
             --out-dir dist
 
-      - name: Bericht & offene Komponenten als Artifact speichern
-        uses: actions/upload-artifact@v4
-        with:
-          name: kanji-build-report
-          path: |
-            dist/mapping_report.json
-            dist/unmapped_components.json
+      - name: Offene Komponenten im Log anzeigen
+        run: |
+          echo "=== unmapped_components.json (erste 200 Zeilen) ==="
+          head -n 200 dist/unmapped_components.json
 
-      - name: Generierte JSON committen (falls geändert)
+      - name: Generierte JSON-Dateien committen (falls geändert)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/kanji_components.json
+          git add dist/kanji_components.json dist/mapping_report.json dist/unmapped_components.json
           if ! git diff --staged --quiet; then
-            git commit -m "chore: rebuild kanji_components.json"
+            git commit -m "chore: rebuild kanji data & reports"
             git push
           else
-            echo "Keine Änderungen an dist/kanji_components.json."
+            echo "Keine Änderungen in dist/."
           fi
