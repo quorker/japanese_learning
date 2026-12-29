@@ -33,8 +33,34 @@ jobs:
             --radicals-ids raw/japanese-radicals-ids.csv \
             --radicals-meta raw/japanese-radicals.csv \
             --out-dir dist
+      - name: Lokale ZIP-Dateien entpacken
+        run: |
+            mkdir -p tmp
+            python3 - <<'PY'
+            import glob, zipfile
+  
+            def extract_first_json(pattern, out_path):
+                matches = sorted(glob.glob(pattern))
+                if not matches:
+                    raise FileNotFoundError(f"Keine Datei gefunden für: {pattern}")
+                zip_path = matches[-1]
+                with zipfile.ZipFile(zip_path) as zf:
+                    json_name = next(n for n in zf.namelist() if n.endswith(".json"))
+                    with zf.open(json_name) as src, open(out_path, "wb") as dst:
+                        dst.write(src.read())
+                print(f"Entpackt: {zip_path} ({json_name}) -> {out_path}")
+  
+            extract_first_json("raw/kanjidic2-en-*.json.zip", "tmp/kanjidic2.json")
+            extract_first_json("raw/jmdict-eng-common-*.json.zip", "tmp/jmdict.json")
+            PY
+            ls -lh tmp/kanjidic2.json tmp/jmdict.json
+
       - name: Kompakte App-JSONs erzeugen
-        run: python3 scripts/build_app_data.py --out-dir dist
+        run: |
+          python3 scripts/build_app_data.py \
+            --kanjidic tmp/kanjidic2.json \
+            --jmdict tmp/jmdict.json \
+            --out-dir dist
 
       - name: Offene Komponenten im Log anzeigen
         run: |
