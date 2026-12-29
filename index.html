@@ -131,10 +131,23 @@
             <span id="statusVocab" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">Vokabeln: ...</span>
           </div>
         </div>
+
         <div class="space-y-3">
           <div>
-            <div class="flex justify-between text-xs font-bold text-gray-600 mb-1"><span>Radikale (Blau)</span><span id="radicalProgressText">0 / 0</span></div>
+            <div class="flex items-center justify-between flex-wrap gap-2 text-xs font-bold text-gray-600 mb-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span>Radikale (Blau)</span>
+                <select id="dashRadicalModeSelect" onchange="setRadicalSplitMode(this.value)" class="text-[11px] font-semibold bg-sky-50 text-sky-900 border border-sky-200 rounded-md px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <option value="level">Nur neue Radikale dieses Levels</option>
+                  <option value="needed">Alle für dieses Level benötigten</option>
+                  <option value="all">Alle Radikale (gesamt)</option>
+                  <option value="extra">Nur Extra (nicht in N5–N1)</option>
+                </select>
+              </div>
+              <span id="radicalProgressText">0 / 0</span>
+            </div>
             <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden"><div id="radicalProgressBar" class="bg-sky-500 h-3 rounded-full" style="width: 0%"></div></div>
+            <div id="radicalSplitSummary" class="flex flex-wrap items-center gap-1.5 mt-2"></div>
           </div>
           <div>
             <div class="flex justify-between text-xs font-bold text-gray-600 mb-1"><span>Kanji (Pink)</span><span id="kanjiProgressText">0 / 0</span></div>
@@ -283,7 +296,15 @@
           <button type="button" onclick="setCurriculumFilter('kanji')" id="filt-kanji" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-pink-100 text-pink-800">Kanji (<span id="currKanjiCount">0</span> · <span id="currLevelLabel">N5</span>)</button>
           <button type="button" onclick="setCurriculumFilter('vocab')" id="filt-vocab" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-100 text-purple-800">Vokabeln (<span id="currVocabCount">0</span>)</button>
         </div>
-        <input id="curriculumSearch" oninput="onCurriculumSearchInput()" type="text" placeholder="Kanji, Bedeutung, Lesung (Kana/Romaji)..." class="flex-1 min-w-[200px] max-w-xs text-sm border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-pink-500" />
+        <div class="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-[240px]">
+          <select id="currRadicalModeSelect" onchange="setRadicalSplitMode(this.value)" class="text-xs font-semibold bg-sky-50 text-sky-900 border border-sky-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <option value="level">Radikale: Neu im Level</option>
+            <option value="needed">Radikale: Alle benötigten</option>
+            <option value="all">Radikale: Alle (gesamt)</option>
+            <option value="extra">Radikale: Nur Extra</option>
+          </select>
+          <input id="curriculumSearch" oninput="onCurriculumSearchInput()" type="text" placeholder="Kanji, Bedeutung, Lesung..." class="flex-1 min-w-[180px] max-w-xs text-sm border border-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-pink-500" />
+        </div>
       </div>
 
       <div class="flex items-center justify-between text-xs font-semibold text-gray-500 px-1">
@@ -414,6 +435,7 @@
     const CONFIG_KEY = 'kanjikani_config_v5';
     const PROGRESS_KEY = 'kanjikani_progress_v5';
     const KANJI_API = 'https://kanjiapi.dev/v1/kanji';
+    const JLPT_ORDER = ['5', '4', '3', '2', '1'];
 
     const POSITION_LABELS_DE = {
       left: 'links',
@@ -474,19 +496,29 @@
     try { progress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'); } catch (e) {}
 
     // Geladene Datenquellen
-    let kvgMap = {};            // dist/kanji_components.json
-    let kradMap = { ...FALLBACK_COMPONENTS }; // radicals.json kanji_to_radicals + Fallback
-    let kanjiDb = {};           // dist/app_kanji.json (Key: Zeichen)
-    let vocabDb = {};           // dist/app_vocab.json (Key: JMdict-ID)
-    let vocabItemsById = {};    // Normalisierte Vokabel-Objekte (Key: item.id)
-    let vocabIdByWord = {};     // Worttext -> item.id (bevorzugt BASE_VOCAB)
+    let kvgMap = {};
+    let kradMap = { ...FALLBACK_COMPONENTS };
+    let kanjiDb = {};
+    let vocabDb = {};
+    let vocabItemsById = {};
+    let vocabIdByWord = {};
     let allRadicals = [...BASE_RADICALS];
     let radicalByChar = new Map(BASE_RADICALS.map(r => [r.char, r]));
+    let kanjiToRadFallback = new Map();
     let itemById = new Map();
 
-    let jlptCharListCache = {}; // Cached arrays von kanjiapi.dev/v1/kanji/jlpt-X
-    let kanjiByLevel = {};      // Cached Kanji-Objektlisten pro Level ('5'..'1', 'all')
-    let vocabByLevel = {};      // Cached Vokabel-Listen pro Level ('5'..'1', 'all')
+    // JLPT-Aufteilung der Radikale
+    let radicalIntroLevel = new Map();     // radChar -> '5' | '4' | '3' | '2' | '1' | 'extra'
+    let radicalsNeededByLevel = {};        // lv -> Set<radChar>
+    let radicalUsageByLevel = {};          // lv -> Map<radChar, count>
+    let radicalsByLevel = {};              // `${lv}:level` / `${lv}:needed` -> Radical[]
+    let radicalSplitMode = ['level', 'needed', 'all', 'extra'].includes(config.radicalSplitMode)
+      ? config.radicalSplitMode
+      : 'level';
+
+    let jlptCharListCache = {};
+    let kanjiByLevel = {};
+    let vocabByLevel = {};
 
     let currentLevel = '5', currentView = 'dashboard', curriculumFilter = 'all';
     let curriculumLimit = 240;
@@ -520,6 +552,10 @@
       return level === 'all' ? 'Alle Kanji' : `JLPT N${level}`;
     }
 
+    function radicalLevelShort(lv) {
+      return !lv || lv === 'extra' ? 'Extra' : `N${lv}`;
+    }
+
     function katakanaToHiragana(str) {
       return String(str || '').replace(/[\u30A1-\u30F6]/g, ch =>
         String.fromCharCode(ch.charCodeAt(0) - 0x60)
@@ -528,7 +564,6 @@
 
     function romajiToHiragana(str) {
       let out = String(str || '').toLowerCase().trim();
-      // Doppelkonsonanten (sokuon)
       out = out.replace(/([kgstzdbp])\1/g, 'っ$1');
       out = out.replace(/tc(?=h)/g, 'っ');
       const map = {
@@ -554,7 +589,6 @@
     }
 
     function migrateLegacyKanjiProgress() {
-      // Übernimmt frühere IDs wie k_5_本 lesend in die einheitliche ID k_本
       Object.keys(progress).forEach(oldId => {
         const m = oldId.match(/^k_[1-5]_(.+)$/);
         if (!m) return;
@@ -584,7 +618,7 @@
       const banner = document.getElementById('loadingBanner');
       const text = document.getElementById('loadingText');
       banner.classList.remove('hidden');
-      text.textContent = 'Lade Radikale, KanjiVG, KANJIDIC2 & JMdict...';
+      text.textContent = 'Lade Radikale, KanjiVG, KANJIDIC2, JMdict & JLPT-Zuordnung...';
 
       const [radResult, kvgResult, kanjiResult, vocabResult] = await Promise.all([
         fetchFirstJson(['./dist/app_radicals.json', './raw/radicals.json', './radicals.json']),
@@ -593,7 +627,7 @@
         fetchFirstJson(['./dist/app_vocab.json'])
       ]);
 
-      // 1. KanjiVG-Komponenten (dist/kanji_components.json)
+      // 1. KanjiVG-Komponenten
       if (kvgResult && Object.keys(kvgResult.data).length > 0) {
         kvgMap = kvgResult.data;
         setStatusBadge('statusKvg', `KanjiVG: ${Object.keys(kvgMap).length}`, 'ok');
@@ -602,13 +636,12 @@
         setStatusBadge('statusKvg', 'KanjiVG: nicht gefunden', 'warn');
       }
 
-      // 2. Radikale (app_radicals.json ODER radicals.json)
+      // 2. Radikale
       const baseMap = new Map(BASE_RADICALS.map(r => [r.char, r]));
       const radMap = new Map();
       if (radResult) {
         const d = radResult.data;
         if (Array.isArray(d.radicals)) {
-          // Schema von radicals.json (jkindrix / KRADFILE + RADKFILE + Wikipedia)
           if (d.kanji_to_radicals && typeof d.kanji_to_radicals === 'object') {
             kradMap = { ...FALLBACK_COMPONENTS, ...d.kanji_to_radicals };
           }
@@ -633,7 +666,6 @@
           });
           setStatusBadge('statusRadicals', `Radikale: ${radMap.size} (radicals.json)`, 'ok');
         } else {
-          // Kompaktes Schema von dist/app_radicals.json
           Object.values(d).forEach(entry => {
             const ch = entry?.c;
             if (!ch) return;
@@ -658,12 +690,20 @@
       } else {
         setStatusBadge('statusRadicals', `Radikale: Fallback (${BASE_RADICALS.length})`, 'warn');
       }
-      // BASE_RADICALS-Varianten sicherstellen (z. B. 亻, 氵)
       BASE_RADICALS.forEach(r => { if (!radMap.has(r.char)) radMap.set(r.char, { ...r, kanjiList: [] }); });
       allRadicals = Array.from(radMap.values());
       radicalByChar = radMap;
 
-      // 3. Kanji-Wörterbuch (dist/app_kanji.json)
+      // Invertierter Fallback aus kanjiList (greift nur, wenn weder KanjiVG noch KRADFILE/app_kanji für ein Kanji vorliegen)
+      kanjiToRadFallback = new Map();
+      allRadicals.forEach(r => {
+        (r.kanjiList || []).forEach(kch => {
+          if (!kanjiToRadFallback.has(kch)) kanjiToRadFallback.set(kch, []);
+          kanjiToRadFallback.get(kch).push(r.char);
+        });
+      });
+
+      // 3. Kanji-Wörterbuch
       if (kanjiResult && Object.keys(kanjiResult.data).length > 0) {
         kanjiDb = kanjiResult.data;
         setStatusBadge('statusKanji', `Kanji: ${Object.keys(kanjiDb).length}`, 'ok');
@@ -672,7 +712,7 @@
         setStatusBadge('statusKanji', 'Kanji: kanjiapi.dev', 'warn');
       }
 
-      // 4. Vokabeln (dist/app_vocab.json) + BASE_VOCAB zusammenführen
+      // 4. Vokabeln
       vocabDb = vocabResult ? vocabResult.data : {};
       vocabItemsById = {};
       vocabIdByWord = {};
@@ -689,7 +729,6 @@
         if (!w) return;
         const base = baseVocabByWord.get(w);
         if (base) {
-          // Bestehende Basis-Vokabel mit JMdict-Bedeutungen ergänzen, ID erhalten
           const existing = vocabItemsById[base.id];
           const extraMeanings = (entry.m || []).filter(m => !existing.meaning.toLowerCase().includes(m.toLowerCase()));
           if (extraMeanings.length) existing.meaning = `${existing.meaning}, ${extraMeanings.slice(0, 2).join(', ')}`;
@@ -722,8 +761,164 @@
       }
 
       migrateLegacyKanjiProgress();
+      await buildRadicalLevelMap();
       rebuildItemIndex();
       banner.classList.add('hidden');
+    }
+
+    // --- JLPT-AUFTEILUNG FÜR RADIKALE ---
+    function collectRadicalCharsForKanji(ch) {
+      const out = new Set();
+      if (!ch) return out;
+
+      // 1. Wenn das Kanji selbst ein Radikal ist (z. B. 日, 月, 木, 人, 口), gehört es dazu
+      if (radicalByChar.has(ch)) out.add(ch);
+
+      // 2. Exakt dieselbe Logik wie in renderRelations() (KanjiVG mit original-Fallback, sonst KRADFILE)
+      const comps = getComponentEntries(ch);
+      comps.forEach(c => {
+        if (radicalByChar.has(c.element)) {
+          out.add(c.element);
+        } else if (c.original && radicalByChar.has(c.original)) {
+          out.add(c.original);
+        }
+      });
+
+      // 3. Falls kein KanjiVG-Eintrag vorhanden ist, zusätzlich app_kanji 'r' / reverse kanjiList prüfen
+      if (!kvgMap[ch]) {
+        const d = kanjiDb[ch];
+        if (d && Array.isArray(d.r)) {
+          d.r.forEach(rc => { if (radicalByChar.has(rc)) out.add(rc); });
+        }
+        if (out.size === 0 && kanjiToRadFallback.has(ch)) {
+          kanjiToRadFallback.get(ch).forEach(rc => { if (radicalByChar.has(rc)) out.add(rc); });
+        }
+      }
+      return out;
+    }
+
+    function sortRadicalsForLevel(list, lv) {
+      const usage = radicalUsageByLevel[lv] || new Map();
+      return [...list].sort((a, b) => {
+        const ua = usage.get(a.char) || 0;
+        const ub = usage.get(b.char) || 0;
+        if (ub !== ua) return ub - ua; // Häufigste Radikale im aktuellen Level zuerst
+        const sa = a.strokes ?? 99;
+        const sb = b.strokes ?? 99;
+        if (sa !== sb) return sa - sb; // Einfachere zuerst
+        const ka = a.classicalNumber ?? 999;
+        const kb = b.classicalNumber ?? 999;
+        return ka - kb;
+      });
+    }
+
+    async function buildRadicalLevelMap() {
+      await Promise.all(JLPT_ORDER.map(lv => fetchJlptCharList(lv)));
+
+      radicalIntroLevel = new Map();
+      radicalsNeededByLevel = {};
+      radicalUsageByLevel = {};
+
+      // Von N5 (einfach) nach N1 (schwer): jedes Radikal wird dem frühesten Level zugeordnet
+      for (const lv of JLPT_ORDER) {
+        const chars = jlptCharListCache[lv] || [];
+        const neededSet = new Set();
+        const usage = new Map();
+        chars.forEach(ch => {
+          const rads = collectRadicalCharsForKanji(ch);
+          rads.forEach(rc => {
+            neededSet.add(rc);
+            usage.set(rc, (usage.get(rc) || 0) + 1);
+            if (!radicalIntroLevel.has(rc)) {
+              radicalIntroLevel.set(rc, lv);
+            }
+          });
+        });
+        radicalsNeededByLevel[lv] = neededSet;
+        radicalUsageByLevel[lv] = usage;
+      }
+
+      // Übrige Radikale, die in keinem N5–N1-Kanji vorkommen -> 'extra'
+      allRadicals.forEach(r => {
+        r.jlptLevel = radicalIntroLevel.get(r.char) || 'extra';
+      });
+
+      rebuildRadicalsByLevel();
+    }
+
+    function rebuildRadicalsByLevel() {
+      radicalsByLevel = {};
+      for (const lv of JLPT_ORDER) {
+        const needed = radicalsNeededByLevel[lv] || new Set();
+        const introOnly = allRadicals.filter(r => r.jlptLevel === lv);
+        const allNeeded = allRadicals.filter(r => needed.has(r.char));
+        radicalsByLevel[`${lv}:level`] = sortRadicalsForLevel(introOnly, lv);
+        radicalsByLevel[`${lv}:needed`] = sortRadicalsForLevel(allNeeded, lv);
+      }
+      radicalsByLevel['extra'] = allRadicals.filter(r => r.jlptLevel === 'extra');
+    }
+
+    function getCurrentRadicals() {
+      if (radicalSplitMode === 'all') return allRadicals;
+      if (radicalSplitMode === 'extra') return radicalsByLevel['extra'] || [];
+      if (currentLevel === 'all') return allRadicals;
+      return radicalsByLevel[`${currentLevel}:${radicalSplitMode}`] || allRadicals;
+    }
+
+    function syncRadicalModeSelects() {
+      const dashSel = document.getElementById('dashRadicalModeSelect');
+      const currSel = document.getElementById('currRadicalModeSelect');
+      if (dashSel) dashSel.value = radicalSplitMode;
+      if (currSel) currSel.value = radicalSplitMode;
+    }
+
+    function setRadicalSplitMode(mode) {
+      if (!['level', 'needed', 'all', 'extra'].includes(mode)) return;
+      radicalSplitMode = mode;
+      config.radicalSplitMode = mode;
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+      syncRadicalModeSelects();
+      curriculumLimit = 240;
+      if (currentView === 'dashboard') renderDashboard();
+      if (currentView === 'lessons') initLessons();
+      if (currentView === 'reviews') initReviews();
+      if (currentView === 'curriculum') renderCurriculum();
+    }
+
+    async function jumpToRadicalBucket(bucket) {
+      if (bucket === 'extra') {
+        setRadicalSplitMode('extra');
+        curriculumFilter = 'radical';
+        switchView('curriculum');
+        setCurriculumFilter('radical');
+      } else {
+        radicalSplitMode = 'level';
+        config.radicalSplitMode = 'level';
+        localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+        syncRadicalModeSelects();
+        document.getElementById('levelSelect').value = bucket;
+        await changeJlptLevel(bucket);
+      }
+    }
+
+    function renderRadicalSplitSummary() {
+      const el = document.getElementById('radicalSplitSummary');
+      if (!el) return;
+      const counts = { '5': 0, '4': 0, '3': 0, '2': 0, '1': 0, extra: 0 };
+      allRadicals.forEach(r => {
+        const key = r.jlptLevel || 'extra';
+        counts[key] = (counts[key] || 0) + 1;
+      });
+      const chips = [...JLPT_ORDER, 'extra'].map(key => {
+        const label = key === 'extra' ? 'Extra' : `N${key}`;
+        const active = (key === 'extra' && radicalSplitMode === 'extra') ||
+          (key === currentLevel && radicalSplitMode !== 'extra' && radicalSplitMode !== 'all');
+        const cls = active
+          ? 'bg-sky-600 text-white border-sky-600'
+          : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100';
+        return `<button type="button" onclick="jumpToRadicalBucket('${key}')" class="text-[11px] font-bold px-2 py-0.5 rounded-full border transition ${cls}">${label}: ${counts[key]}</button>`;
+      });
+      el.innerHTML = `<span class="text-[10px] font-bold uppercase text-gray-400 mr-0.5">Aufteilung (${allRadicals.length}):</span>${chips.join('')}`;
     }
 
     function makeKanjiItemFromLocal(ch, levelTag) {
@@ -765,7 +960,6 @@
           return chars;
         }
       } catch (e) {}
-      // Offline-Fallback über altes JLPT-System (1–4) + Schulstufe aus app_kanji.json
       const localChars = Object.values(kanjiDb).filter(d => {
         if (level === '5') return d.j === 4;
         if (level === '4') return d.j === 3;
@@ -809,7 +1003,6 @@
         if (hasLocalKanji && chars.length > 0) {
           list = chars.map(ch => makeKanjiItemFromLocal(ch, level)).filter(Boolean);
         } else if (chars.length > 0) {
-          // Fallback auf kanjiapi.dev (in Batches, max. 250 zum Schutz der API)
           const slice = chars.slice(0, 250);
           const fetched = [];
           const batchSize = 15;
@@ -855,7 +1048,6 @@
 
       kanjiByLevel[level] = list;
 
-      // Vokabeln für dieses Level zusammenstellen
       if (level === 'all') {
         vocabByLevel[level] = Object.values(vocabItemsById);
       } else {
@@ -882,7 +1074,7 @@
 
     function getCurrentItems() {
       return [
-        ...allRadicals,
+        ...getCurrentRadicals(),
         ...(kanjiByLevel[currentLevel] || []),
         ...(vocabByLevel[currentLevel] || BASE_VOCAB)
       ];
@@ -924,9 +1116,11 @@
     function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
     function saveConfig() {
       config = {
+        ...config,
         supabaseUrl: document.getElementById('cfgSupabaseUrl').value.trim().replace(/\/+$/, ''),
         supabaseKey: document.getElementById('cfgSupabaseKey').value.trim(),
-        geminiKey: document.getElementById('cfgGeminiKey').value.trim()
+        geminiKey: document.getElementById('cfgGeminiKey').value.trim(),
+        radicalSplitMode
       };
       localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
       initSupabase();
@@ -1017,7 +1211,16 @@
       if (!el) return;
       const badges = [];
       if (item.strokes) badges.push(`${item.strokes} Striche`);
-      if (item.type === 'radical' && item.classicalNumber) badges.push(`Kangxi #${item.classicalNumber}`);
+      if (item.type === 'radical') {
+        if (item.jlptLevel) {
+          badges.push(item.jlptLevel === 'extra' ? 'Extra (nicht in N5–N1)' : `JLPT N${item.jlptLevel}`);
+        }
+        if (currentLevel !== 'all' && radicalUsageByLevel[currentLevel]) {
+          const used = radicalUsageByLevel[currentLevel].get(item.char) || 0;
+          if (used > 0) badges.push(`In ${used} N${currentLevel}-Kanji`);
+        }
+        if (item.classicalNumber) badges.push(`Kangxi #${item.classicalNumber}`);
+      }
       if (item.type === 'kanji') {
         if (item.grade) badges.push(`Grade ${item.grade}`);
         if (item.freq) badges.push(`Häufigkeit #${item.freq}`);
@@ -1034,15 +1237,18 @@
         const levelSet = new Set(levelKanji.map(k => k.char));
         const charHits = new Set();
         levelKanji.forEach(k => {
-          if (getComponentEntries(k.char).some(c => c.element === item.char)) charHits.add(k.char);
+          if (collectRadicalCharsForKanji(k.char).has(item.char)) charHits.add(k.char);
         });
         if (Array.isArray(item.kanjiList)) {
           item.kanjiList.filter(ch => levelSet.has(ch)).forEach(ch => charHits.add(ch));
-          item.kanjiList.forEach(ch => { if (charHits.size < 10) charHits.add(ch); });
+          if (charHits.size === 0) {
+            item.kanjiList.slice(0, 8).forEach(ch => charHits.add(ch));
+          }
         }
-        const examples = Array.from(charHits).slice(0, 8);
+        const examples = Array.from(charHits).slice(0, 10);
         if (!examples.length) return false;
-        titleEl.textContent = `Kanji-Beispiele mit ${item.char}`;
+        const lvNote = currentLevel === 'all' ? '' : ` (zuerst ${levelDisplayLabel(currentLevel)})`;
+        titleEl.textContent = `Kanji-Beispiele mit ${item.char}${lvNote}`;
         gridEl.innerHTML = examples.map(ch => {
           const kObj = itemById.get(`k_${ch}`) || makeKanjiItemFromLocal(ch, currentLevel);
           const shortM = kObj ? kObj.meaning.split(',')[0] : ch;
@@ -1087,6 +1293,7 @@
         const subParts = [];
         if (posText) subParts.push(posText);
         if (c.original) subParts.push(`von ${c.original}`);
+        if (rObj && rObj.jlptLevel && rObj.jlptLevel !== 'extra') subParts.push(`N${rObj.jlptLevel}`);
         const targetId = rObj ? rObj.id : '';
         return `
           <button type="button" ${targetId ? `onclick="openDetailModal('${escapeHtml(targetId)}')"` : 'disabled'} class="flex items-center gap-2 bg-white border border-gray-200 ${targetId ? 'hover:border-sky-400' : ''} rounded-xl px-2.5 py-1.5 shadow-sm transition text-left">
@@ -1147,6 +1354,9 @@
 
     // --- DASHBOARD ---
     function renderDashboard() {
+      syncRadicalModeSelects();
+      renderRadicalSplitSummary();
+
       const items = getCurrentItems(), now = Date.now();
       let lessons = 0, reviews = 0, app = 0, guru = 0, master = 0, enl = 0, burn = 0;
       let rt = 0, rl = 0, kt = 0, kl = 0, vt = 0, vl = 0;
@@ -1485,10 +1695,12 @@
       renderCurriculum();
     }
     function renderCurriculum() {
+      syncRadicalModeSelects();
+      const rList = getCurrentRadicals();
       const kList = kanjiByLevel[currentLevel] || [];
       const vList = vocabByLevel[currentLevel] || BASE_VOCAB;
       document.getElementById('currLevelLabel').textContent = currentLevel === 'all' ? 'Alle' : `N${currentLevel}`;
-      document.getElementById('currRadCount').textContent = allRadicals.length;
+      document.getElementById('currRadCount').textContent = rList.length;
       document.getElementById('currKanjiCount').textContent = kList.length;
       document.getElementById('currVocabCount').textContent = vList.length;
 
@@ -1518,11 +1730,17 @@
         const p = progress[it.id] || {};
         const charCls = it.type === 'radical' ? 'radical-glyph' : 'jp-font';
         const sizeCls = it.char.length > 3 ? 'text-xl' : 'text-3xl';
+        const lvPill = it.type === 'radical' && it.jlptLevel
+          ? `<span class="text-[9px] font-bold bg-white/20 px-1.5 py-0.5 rounded-full">${escapeHtml(radicalLevelShort(it.jlptLevel))}</span>`
+          : '';
         return `
           <button type="button" onclick="openDetailModal('${escapeHtml(it.id)}')" class="${bg} text-white rounded-xl p-3 shadow-sm hover:scale-[1.03] transition flex flex-col items-center text-center cursor-pointer">
             <div class="${charCls} ${sizeCls} font-black min-h-[36px] flex items-center justify-center">${escapeHtml(it.char)}</div>
             <div class="text-[11px] font-bold mt-1 truncate w-full">${escapeHtml(it.meaning)}</div>
-            <span class="mt-2 text-[9px] uppercase font-bold bg-black/25 px-2 py-0.5 rounded-full">${(p.srs_stage || 0) === 0 ? 'Neu' : `SRS ${p.srs_stage}`}</span>
+            <div class="mt-2 flex items-center gap-1">
+              <span class="text-[9px] uppercase font-bold bg-black/25 px-2 py-0.5 rounded-full">${(p.srs_stage || 0) === 0 ? 'Neu' : `SRS ${p.srs_stage}`}</span>
+              ${lvPill}
+            </div>
           </button>
         `;
       }).join('');
@@ -1545,6 +1763,7 @@
     window.addEventListener('DOMContentLoaded', async () => {
       initSupabase();
       await loadAllDataSources();
+      syncRadicalModeSelects();
       await loadJlptLevel('5');
       renderDashboard();
     });
