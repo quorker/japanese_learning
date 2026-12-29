@@ -5,9 +5,9 @@ on:
   push:
     paths:
       - "scripts/build_components.py"
-      - "data/raw/japanese-radicals-ids.csv"
-      - "data/jlpt_n5_n1.txt"
-      - ".github/workflows/build-data.yml"
+      - "raw/japanese-radicals-ids.csv"
+      - "jlpt_n5_n1.txt"
+      - ".github/workflows/build-data4.yml"
 
 permissions:
   contents: write
@@ -32,16 +32,16 @@ jobs:
             "https://github.com/KanjiVG/kanjivg/releases/download/r20260714/kanjivg-20260714.xml.gz" \
             -o tmp/kanjivg.xml.gz
           curl -fsSL \
-            "https://raw.githubusercontent.com/kanjialive/kanji-data-media/master/language-data/japanese-radicals.csv" \
+            "https://raw.githubusercontent.com/kanjialive/kanji--media/master/language-/japanese-radicals.csv" \
             -o tmp/japanese-radicals.csv
 
       - name: Parser ausführen
         run: |
           python3 scripts/build_components.py \
             --kanjivg tmp/kanjivg.xml.gz \
-            --radicals-ids data/raw/japanese-radicals-ids.csv \
+            --radicals-ids raw/japanese-radicals-ids.csv \
             --radicals-meta tmp/japanese-radicals.csv \
-            --kanji-filter data/jlpt_n5_n1.txt \
+            --kanji-filter jlpt_n5_n1.txt \
             --out-dir dist
 
       - name: Bericht & offene Komponenten als Artifact speichern
