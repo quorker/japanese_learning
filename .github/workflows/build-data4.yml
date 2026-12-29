@@ -32,7 +32,7 @@ jobs:
             "https://github.com/KanjiVG/kanjivg/releases/download/r20260714/kanjivg-20260714.xml.gz" \
             -o tmp/kanjivg.xml.gz
           curl -fsSL \
-            "https://raw.githubusercontent.com/kanjialive/kanji--media/master/language-/japanese-radicals.csv" \
+            "https://github.com/quorker/japanese_learning/blob/c523b4cd4acf12e3e2b92ad09485dca9a2b3d747/raw/japanese-radicals.csv" \
             -o tmp/japanese-radicals.csv
 
       - name: Parser ausführen
