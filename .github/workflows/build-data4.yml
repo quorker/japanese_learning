@@ -5,9 +5,10 @@ on:
   push:
     paths:
       - "scripts/build_components.py"
-      - "raw/japanese-radicals-ids.csv"
-      - "jlpt_n5_n1.txt"
-      - ".github/workflows/build-data4.yml"
+      - "kanjivg.xml"
+      - "japanese-radicals-ids.csv"
+      - "japanese-radicals.csv"
+      - ".github/workflows/build-data.yml"
 
 permissions:
   contents: write
@@ -25,25 +26,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Quelldaten herunterladen
-        run: |
-          mkdir -p tmp
-          curl -fsSL \
-            "https://github.com/KanjiVG/kanjivg/releases/download/r20260714/kanjivg-20260714.xml.gz" \
-            -o tmp/kanjivg.xml.gz
-          curl -fsSL \
-            "https://github.com/quorker/japanese_learning/blob/c523b4cd4acf12e3e2b92ad09485dca9a2b3d747/raw/japanese-radicals.csv" \
-            -o tmp/japanese-radicals.csv
-          ls -lh tmp/
-           head -n 5 tmp/japanese-radicals.csv
-
       - name: Parser ausführen
         run: |
           python3 scripts/build_components.py \
-            --kanjivg tmp/kanjivg.xml.gz \
-            --radicals-ids raw/japanese-radicals-ids.csv \
-            --radicals-meta tmp/japanese-radicals.csv \
-            --kanji-filter jlpt_n5_n1.txt \
+            --kanjivg kanjivg.xml \
+            --radicals-ids japanese-radicals-ids.csv \
+            --radicals-meta japanese-radicals.csv \
             --out-dir dist
 
       - name: Bericht & offene Komponenten als Artifact speichern
