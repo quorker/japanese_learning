@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KanjiKani – Partikel-Trainer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background: #f3f4f6; color: #1f2937; }
+    .jp-font { font-family: 'Noto Sans JP', sans-serif; }
+    .bg-pt-fn { background: linear-gradient(135deg, #0d9488, #115e59); }
+    .bg-pt-single { background: linear-gradient(135deg, #d97706, #92400e); }
+    .bg-pt-multi { background: linear-gradient(135deg, #0284c7, #0c4a6e); }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .shake { animation: shake 0.35s ease-in-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- HEADER -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <a href="./index.html" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 shrink-0">← KanjiKani</a>
+        <a href="./minna.html" class="hidden sm:inline-block text-xs font-bold px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 shrink-0">Minna II</a>
+        <div class="flex items-center gap-2 font-extrabold text-lg tracking-tight text-gray-900 truncate ml-1">
+          <span class="w-8 h-8 rounded-lg bg-pt-fn text-white flex items-center justify-center jp-font text-base shadow shrink-0">は</span>
+          <span class="truncate">Partikel <span class="text-teal-600">Trainer</span></span>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="tabQuizBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-50 text-teal-700">Quiz</button>
+        <button type="button" id="tabListBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:bg-gray-100">Spickzettel</button>
+        <button type="button" id="openImportBtn" class="hidden sm:inline-block px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white">+ CSV/JSON</button>
+        <button type="button" id="openCloudBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-900 hover:bg-gray-800 text-white">
+          <span id="cloudDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span class="hidden sm:inline">Cloud</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+
+    <!-- QUIZ VIEW -->
+    <div id="viewQuiz" class="space-y-5">
+      <section class="bg-white rounded-2xl p-5 shadow-sm border border-gray-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="font-extrabold text-base text-gray-900">Partikel gezielt &amp; im Satz üben</h1>
+            <p id="deckMeta" class="text-xs text-gray-500">62 integrierte Karten (Funktionen, Satz-Lücken &amp; Mehrfach-Lücken)</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-bold">
+            <span id="dueBadge" class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">0 fällig</span>
+            <span id="kanjiDbBadge" class="px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">app_kanji: –</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <label class="block">
+            <span class="font-bold text-gray-600 uppercase">Übungsart</span>
+            <select id="filterType" class="mt-1 w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-2 font-semibold">
+              <option value="all">Alle (Einzel, Satz &amp; Kombi)</option>
+              <option value="sentence">Satz mit 1 Lücke</option>
+              <option value="multi">Satz mit mehreren Lücken</option>
+              <option value="function">Nur Funktion → Partikel</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="font-bold text-gray-600 uppercase">Schwerpunkt</span>
+            <select id="filterCat" class="mt-1 w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-2 font-semibold">
+              <option value="all">Alle Kategorien</option>
+              <option value="wa_ga">は vs. が (Thema / Subjekt)</option>
+              <option value="ni_de">に vs. で (Ort / Zeit / Mittel)</option>
+              <option value="wo_ga">を vs. が (Objekt / Zustand)</option>
+              <option value="basic">Basis (N5-Kern)</option>
+              <option value="connect">Verbindung &amp; Vergleich (から/まで/より/や/と)</option>
+              <option value="minna2">Fortgeschritten / Minna II (しか/だけ/のに/ので…)</option>
+              <option value="end">Satzende (ね/よ)</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="font-bold text-gray-600 uppercase">Modus</span>
+            <select id="filterMode" class="mt-1 w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-2 font-semibold">
+              <option value="cram">Frei-Quiz (gemischt)</option>
+              <option value="weak">Schwachstellen / Älteste zuerst</option>
+              <option value="srs">SRS-Reviews (nur fällige)</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="font-bold text-gray-600 uppercase">Antwort-Eingabe</span>
+            <select id="filterInputStyle" class="mt-1 w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-2 font-semibold">
+              <option value="input">Tippen / Quick-Tap</option>
+              <option value="mcq">Multiple Choice (1–4, außer Kombi)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-gray-700">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="toggleDe" type="checkbox" checked class="rounded border-gray-300 text-teal-600" />
+              Deutsche Übersetzung vor Antwort zeigen
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="toggleHint" type="checkbox" class="rounded border-gray-300 text-teal-600" />
+              Grammatik-Hinweis sofort zeigen
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="openImportMobileBtn" class="sm:hidden px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">+ CSV</button>
+            <button type="button" id="startQuizBtn" class="px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-sm font-bold shadow">
+              Quiz starten / mischen
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- EMPTY STATE -->
+      <section id="quizEmpty" class="hidden bg-white rounded-2xl p-10 text-center shadow-sm border border-gray-200 space-y-2">
+        <h2 class="text-xl font-extrabold text-gray-800">Aktuell keine passenden Karten offen</h2>
+        <p class="text-sm text-gray-500">Wechsle auf „Frei-Quiz“, wähle eine andere Kategorie oder importiere eigene Sätze.</p>
+      </section>
+
+      <!-- QUIZ CARD -->
+      <section id="quizCard" class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-200 max-w-3xl mx-auto w-full">
+        <div id="cardHeader" class="bg-pt-single text-white py-9 px-6 text-center relative">
+          <div class="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+            <span id="cardTypeBadge" class="text-[11px] uppercase font-bold tracking-wider bg-black/25 px-2.5 py-1 rounded-full">Satz-Lücke</span>
+            <span id="cardCatBadge" class="text-[11px] font-bold bg-black/25 px-2.5 py-1 rounded-full">は vs. が</span>
+          </div>
+          <span id="cardCounter" class="absolute top-3 right-3 text-[11px] font-bold bg-black/25 px-2.5 py-1 rounded-full">1 / 62</span>
+          <div id="cardMainPrompt" class="jp-font text-2xl sm:text-4xl font-black drop-shadow leading-relaxed mt-6 break-words"></div>
+          <div id="cardSubPrompt" class="text-sm sm:text-base font-medium text-white/95 mt-3"></div>
+          <div id="cardHintPrompt" class="hidden text-xs font-semibold text-white/85 bg-black/20 inline-block px-3 py-1 rounded-full mt-2"></div>
+          <div id="cardPriorityTag" class="hidden mt-2 text-[11px] font-bold bg-red-900/60 inline-block px-2.5 py-0.5 rounded-full"></div>
+        </div>
+
+        <div id="cardPromptBar" class="bg-amber-950 text-white text-center py-2.5 px-4 text-xs sm:text-sm font-extrabold uppercase tracking-wide">
+          Passendes Partikel einsetzen
+        </div>
+
+        <div class="p-5 sm:p-6 space-y-4">
+          <!-- SINGLE TYPING -->
+          <form id="singleForm" class="space-y-2">
+            <div class="flex gap-2">
+              <input id="singleInput" type="text" autocomplete="off" placeholder="z. B. は / ha / wa"
+                class="flex-1 text-center text-xl font-bold border-2 border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-teal-600 jp-font" />
+              <button type="submit" class="px-6 py-3 bg-gray-900 hover:bg-gray-800 text-white font-bold rounded-xl shrink-0">OK</button>
+            </div>
+            <div id="singlePreview" class="hidden text-center text-xs text-gray-500 jp-font">Vorschau: <strong id="singlePreviewVal" class="text-gray-800 text-sm"></strong></div>
+          </form>
+
+          <!-- MULTI TYPING -->
+          <form id="multiForm" class="hidden space-y-3">
+            <div id="multiInputs" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+            <div class="flex justify-end">
+              <button type="submit" class="px-6 py-2.5 bg-gray-900 hover:bg-gray-800 text-white font-bold rounded-xl text-sm">Prüfen (Enter)</button>
+            </div>
+          </form>
+
+          <!-- QUICK-TAP PARTICLE BAR -->
+          <div id="quickTapWrap" class="space-y-1.5">
+            <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Schnellauswahl (klickt ins aktive Feld)</div>
+            <div id="quickTapGrid" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- MCQ GRID -->
+          <div id="mcqGrid" class="hidden grid grid-cols-2 gap-2.5"></div>
+
+          <!-- FEEDBACK -->
+          <div id="feedbackBox" class="hidden rounded-xl p-4 text-sm space-y-2.5">
+            <div id="feedbackTitle" class="font-extrabold"></div>
+            <div id="feedbackFilled" class="hidden jp-font text-lg sm:text-xl font-bold text-gray-900 bg-white/80 rounded-lg p-3 border border-black/10 leading-relaxed"></div>
+            <div id="feedbackReading" class="hidden jp-font text-xs text-gray-700 font-semibold"></div>
+            <div id="feedbackDe" class="hidden text-xs text-gray-800 font-medium"></div>
+            <div id="feedbackNote" class="text-xs leading-relaxed"></div>
+            <div id="feedbackAliasTip" class="hidden text-[11px] font-bold text-sky-900 bg-sky-100 rounded px-2 py-1 inline-block"></div>
+            <div class="pt-1">
+              <button type="button" id="nextBtn" class="px-4 py-2 rounded-lg bg-gray-900 text-white text-xs font-bold hover:bg-gray-800">Weiter (Enter) →</button>
+            </div>
+          </div>
+
+          <!-- DETAILS / KANJI / AI -->
+          <div class="border-t border-gray-200 pt-3">
+            <button type="button" id="toggleInfoBtn" class="text-xs font-bold text-gray-500 hover:text-gray-800 uppercase">▼ Kanji-Info, Notiz &amp; KI-Erklärung</button>
+            <div id="infoDrawer" class="hidden mt-3 bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3 text-sm">
+              <div id="infoKanjiWrap" class="hidden space-y-1.5">
+                <div class="text-xs font-bold text-gray-500 uppercase">Kanji im Satz (aus app_kanji.json)</div>
+                <div id="infoKanjiGrid" class="flex flex-wrap gap-2"></div>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-gray-600 uppercase">Eigene Merkhilfe</span>
+                  <button type="button" id="aiExplainBtn" class="text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg">✨ KI-Erklärung</button>
+                </div>
+                <div id="infoAiBox" class="hidden text-xs bg-indigo-50 border border-indigo-100 rounded-lg p-2.5 text-gray-700 whitespace-pre-line"></div>
+                <textarea id="infoCustomNote" rows="2" placeholder="Eigene Notiz oder Eselsbrücke..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- OVERVIEW / SPICKZETTEL VIEW -->
+    <section id="viewList" class="hidden bg-white rounded-2xl p-5 shadow-sm border border-gray-200 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-extrabold text-base text-gray-900">Partikel-Spickzettel &amp; Satzliste (<span id="listCount">0</span>)</h2>
+        <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+          <select id="listTypeFilter" class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 font-semibold bg-gray-50">
+            <option value="all">Alle Typen</option>
+            <option value="function">Nur Funktion</option>
+            <option value="sentence">Nur Satz (1 Lücke)</option>
+            <option value="multi">Nur Kombi (mehrere Lücken)</option>
+          </select>
+          <input id="listSearch" type="text" placeholder="Suchen (は, に, しか, Deutsch)..." class="flex-1 sm:w-64 text-xs border border-gray-300 rounded-lg px-3 py-1.5" />
+        </div>
+      </div>
+      <div class="max-h-[65vh] overflow-y-auto border border-gray-100 rounded-xl">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-gray-50 sticky top-0 text-gray-500 uppercase">
+            <tr>
+              <th class="px-3 py-2">Typ</th>
+              <th class="px-3 py-2">Aufgabe / Satz</th>
+              <th class="px-3 py-2">Antwort</th>
+              <th class="px-3 py-2">Regel / Erklärung</th>
+              <th class="px-3 py-2">SRS</th>
+            </tr>
+          </thead>
+          <tbody id="listBody" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- IMPORT MODAL -->
+  <div id="importModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+        <h3 class="font-extrabold text-lg text-gray-900">Eigene Partikel-Sätze importieren</h3>
+        <button type="button" id="closeImportBtn" class="text-gray-400 hover:text-gray-700 text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-gray-600 leading-relaxed">
+        CSV-Spalten (<code class="bg-gray-100 px-1 rounded">;</code> oder <code class="bg-gray-100 px-1 rounded">,</code>):<br />
+        <code class="bg-gray-100 px-1 rounded text-[11px]">mode;category;prompt;reading;de;answer;blanks;choices;hint;note;kanji</code><br />
+        Bei <strong>multi</strong> die Lücken im Satz mit <code class="bg-gray-100 px-1 rounded">（1）</code>, <code class="bg-gray-100 px-1 rounded">（2）</code> markieren und <code class="bg-gray-100 px-1 rounded">blanks</code> mit <code class="bg-gray-100 px-1 rounded">|</code> trennen (Alternativen mit <code class="bg-gray-100 px-1 rounded">/</code>, z.&nbsp;B. <code class="bg-gray-100 px-1 rounded">は|で|に/へ</code>).
+      </p>
+      <div class="space-y-3">
+        <input id="importFileInput" type="file" accept=".json,.csv,.tsv,text/csv,application/json"
+          class="block w-full text-xs border border-gray-300 rounded-lg p-2 bg-gray-50" />
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+          <input id="importMergeCheck" type="checkbox" checked class="rounded border-gray-300" />
+          Zu den bestehenden Karten hinzufügen (statt ersetzen)
+        </label>
+        <p id="importStatus" class="text-xs font-semibold"></p>
+      </div>
+      <div class="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
+        <button type="button" id="exportJsonBtn" class="px-3 py-2 rounded-lg text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-800">JSON exportieren</button>
+        <button type="button" id="syncDeckUpBtn" class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white">Privat in Cloud</button>
+        <button type="button" id="syncDeckDownBtn" class="px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Aus Cloud laden</button>
+        <button type="button" id="resetDefaultBtn" class="px-3 py-2 rounded-lg text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 ml-auto">Standard-Deck</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLOUD MODAL -->
+  <div id="cloudModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+        <h3 class="font-extrabold text-lg text-gray-900">Cloud-Sync (Supabase)</h3>
+        <button type="button" id="closeCloudBtn" class="text-gray-400 hover:text-gray-700 text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2">
+        <div class="text-xs font-bold text-gray-600" id="authLabel">Status: Lokal (offline)</div>
+        <div id="authOutBox" class="space-y-2">
+          <input id="loginEmail" type="email" placeholder="E-Mail" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs" />
+          <input id="loginPw" type="password" placeholder="Passwort" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs" />
+          <button type="button" id="signInBtn" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 rounded-lg text-xs">Einloggen</button>
+        </div>
+        <div id="authInBox" class="hidden flex items-center justify-between gap-2">
+          <span id="authEmailText" class="text-xs font-bold truncate"></span>
+          <div class="flex gap-1.5 shrink-0">
+            <button type="button" id="pullProgressBtn" class="px-2.5 py-1.5 rounded bg-sky-600 text-white text-xs font-bold">Sync</button>
+            <button type="button" id="signOutBtn" class="px-2.5 py-1.5 rounded bg-gray-200 text-gray-800 text-xs font-bold">Logout</button>
+          </div>
+        </div>
+        <p id="authMsg" class="text-xs text-red-600 font-medium"></p>
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="block"><span class="font-bold text-gray-600">Supabase URL</span>
+          <input id="cfgUrl" type="url" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2" /></label>
+        <label class="block"><span class="font-bold text-gray-600">Supabase anon Key</span>
+          <input id="cfgKey" type="text" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2" /></label>
+        <label class="block"><span class="font-bold text-gray-600">Gemini API Key (optional)</span>
+          <input id="cfgGemini" type="password" class="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2" /></label>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" id="saveCfgBtn" class="px-4 py-2 rounded-lg bg-teal-600 text-white font-bold text-xs">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG_KEYS = ['kanjikani_config_v5', 'kanjikani_config_v4', 'kanjikani_config_v3'];
+    const CUSTOM_DECK_KEY = 'kanjikani_particles_deck_v1';
+    const PROG_KEY = 'kanjikani_particles_progress_v1';
+    const SUPABASE_DECK_ID = 'particles_v1';
+    const SRS_INTERVALS = [0, 4*3600e3, 8*3600e3, 24*3600e3, 2*86400e3, 7*86400e3, 14*86400e3, 30*86400e3, 120*86400e3, 9999*86400e3];
+
+    const QUICK_PARTICLES = ['は','が','を','に','で','へ','と','も','の','から','まで','や','より','か','ね','よ','だけ','しか','のに','ので','ながら','ほど','ばかり'];
+
+    const CAT_LABELS = {
+      wa_ga: 'は vs. が',
+      ni_de: 'に vs. で',
+      wo_ga: 'を vs. が',
+      basic: 'Basis (N5)',
+      connect: 'Verbindung / Vergleich',
+      minna2: 'Minna II / Fortgeschritten',
+      end: 'Satzende'
+    };
+
+    const MODE_META = {
+      function: { label: 'Funktion', cls: 'bg-pt-fn', barCls: 'bg-teal-950 text-white', barText: 'Passendes Partikel eingeben / wählen' },
+      sentence: { label: 'Satz-Lücke', cls: 'bg-pt-single', barCls: 'bg-amber-950 text-white', barText: 'Partikel in die Lücke einsetzen' },
+      multi: { label: 'Kombi-Satz', cls: 'bg-pt-multi', barCls: 'bg-sky-950 text-white', barText: 'Alle Lücken (1, 2, 3 …) der Reihe nach ausfüllen' }
+    };
+
+    const DEFAULT_ITEMS = [
+      // --- 22 FUNKTIONEN ---
+      { id:'pt_fn_001', mode:'function', category:'wa_ga', prompt:'Thema des Satzes / Kontrast zwischen zwei Dingen', reading:'', de:'Themenpartikel (gesprochen „wa“)', answer:'は', choices:['は','が','を','に'], hint:'Steht hinter dem bekannten Thema', note:'は wird in Partikel-Funktion „wa“ ausgesprochen. Bei Kontrasten kann es を oder が ersetzen.' },
+      { id:'pt_fn_002', mode:'function', category:'wa_ga', prompt:'Grammatisches Subjekt / neue Info / Fokus (auch bei 好き・わかる・ある・いる)', reading:'', de:'Subjektpartikel', answer:'が', choices:['が','は','を','で'], hint:'Pflicht nach Fragewörtern als Subjekt', note:'Nach だれ・なに・どれ in Subjektposition steht immer が, nie は.' },
+      { id:'pt_fn_003', mode:'function', category:'wo_ga', prompt:'Direktes Objekt (oder durchquerter/verlassener Raum bei Bewegungsverben)', reading:'', de:'Objektpartikel (gesprochen „o“)', answer:'を', choices:['を','に','で','が'], hint:'z. B. パンを食べる / 公園を歩く', note:'を wird „o“ ausgesprochen und steht auch bei 電車をおりる (aussteigen) oder 空を飛ぶ.' },
+      { id:'pt_fn_004', mode:'function', category:'ni_de', prompt:'Fester Zeitpunkt, Zielpunkt, Empfänger oder Ort des Existierens (ある/いる)', reading:'', de:'Ziel-/Zeit-/Ortpartikel', answer:'に', choices:['に','で','へ','を'], hint:'Nicht für den Ort einer aktiven Handlung', note:'Bei ある・いる・住む steht der Ort mit に. Feste Uhrzeiten und Daten nehmen ebenfalls に.' },
+      { id:'pt_fn_005', mode:'function', category:'ni_de', prompt:'Ort einer aktiven Handlung, Mittel, Werkzeug oder Verkehrsmittel', reading:'', de:'Handlungsort / Mittel', answer:'で', choices:['で','に','と','を'], hint:'Nicht bei Existenzverben (ある/いる)', note:'z. B. 図書館で勉強する, 電車で行く, 日本語で話す, はしで食べる.' },
+      { id:'pt_fn_006', mode:'function', category:'ni_de', prompt:'Richtung einer Bewegung („in Richtung …“)', reading:'', de:'Richtungspartikel (gesprochen „e“)', answer:'へ', choices:['へ','に','で','から'], hint:'Nur bei Bewegungsverben (行く/来る/帰る)', note:'へ betont stärker die Richtung als die Ankunft; wird „e“ ausgesprochen.' },
+      { id:'pt_fn_007', mode:'function', category:'connect', prompt:'„und“ (vollständige Aufzählung), „mit“ (Begleiter) oder Zitat-Marker', reading:'', de:'und / mit / dass', answer:'と', choices:['と','や','に','も'], hint:'Vollständige Liste (Gegenteil: や)', note:'Auch vor 言う・思う (sagen/denken, dass …) steht と.' },
+      { id:'pt_fn_008', mode:'function', category:'basic', prompt:'„auch“ / „ebenfalls“ (ersetzt は, が und を)', reading:'', de:'auch', answer:'も', choices:['も','は','と','か'], hint:'Bei に/で/から hängt es dahinter (にも/でも)', note:'Bei doppelter Verneinung mit Fragewort heißt も „kein einziges / niemand“ (だれも).' },
+      { id:'pt_fn_009', mode:'function', category:'basic', prompt:'Besitz, Zugehörigkeit oder Verknüpfung zweier Nomen', reading:'', de:'von / Genitiv', answer:'の', choices:['の','な','に','と'], hint:'Nominalisiert auch Verben (食べるの)', note:'Die Reihenfolge ist wie im Deutschen „Besitzer + の + Ding“ (私の本).' },
+      { id:'pt_fn_010', mode:'function', category:'connect', prompt:'Ausgangspunkt („ab / von“) oder subjektive Begründung („weil“)', reading:'', de:'von / ab / weil', answer:'から', choices:['から','まで','より','ので'], hint:'Oft im Paar mit まで', note:'Mit Grund-Funktion wirkt から direkter als das höflichere ので.' },
+      { id:'pt_fn_011', mode:'function', category:'connect', prompt:'Zeitlicher oder räumlicher Endpunkt („bis …“)', reading:'', de:'bis', answer:'まで', choices:['まで','から','より','ほど'], hint:'Gegenstück zu から', note:'Mit einem Zeitpunkt + までに bedeutet es „bis spätestens …“ (Frist!).' },
+      { id:'pt_fn_012', mode:'function', category:'connect', prompt:'„und so weiter“ (unvollständige Beispiel-Aufzählung)', reading:'', de:'und Ähnliches', answer:'や', choices:['や','と','か','も'], hint:'Häufig zusammen mit など', note:'Zeigt, dass die Liste nicht vollständig ist — im Gegensatz zu と.' },
+      { id:'pt_fn_013', mode:'function', category:'connect', prompt:'Vergleich („als …“) — steht hinter dem Vergleichsobjekt', reading:'', de:'als (Komparativ)', answer:'より', choices:['より','ほど','から','まで'], hint:'A は B より [Adj.]', note:'Beispiel: 東京は 大阪より 大きいです。' },
+      { id:'pt_fn_014', mode:'function', category:'connect', prompt:'Fragepartikel am Satzende oder „oder“ zwischen Nomen', reading:'', de:'Frage / oder', answer:'か', choices:['か','ね','よ','と'], hint:'Ersetzt in höflichen Sätzen das Fragezeichen', note:'Zwischen Nomen: コーヒーか おちゃ (Kaffee oder Tee).' },
+      { id:'pt_fn_015', mode:'function', category:'end', prompt:'Satzendepartikel: Zustimmung / Bestätigung einholen („nicht wahr?“)', reading:'', de:'ne? / gell?', answer:'ね', choices:['ね','よ','か','も'], hint:'Schafft Gemeinsamkeit mit dem Hörer', note:'z. B. きょうは あついですね (Heute ist es heiß, nicht wahr?).' },
+      { id:'pt_fn_016', mode:'function', category:'end', prompt:'Satzendepartikel: neue Information / freundlicher Hinweis („weißt du“)', reading:'', de:'Hinweis / Betonung', answer:'よ', choices:['よ','ね','か','な'], hint:'Für Dinge, die der Hörer noch nicht weiß', note:'z. B. あの みせは おいしいですよ (Dieses Lokal ist echt lecker!).' },
+      { id:'pt_fn_017', mode:'function', category:'minna2', prompt:'„nur“ — neutral, steht mit bejahtem oder verneintem Verb', reading:'', de:'nur (neutral)', answer:'だけ', choices:['だけ','しか','ばかり','ほど'], hint:'Im Gegensatz zu しか kein Muss für Verneinung', note:'Mit positiver Verbform geht nur だけ (ひとつだけ食べました).' },
+      { id:'pt_fn_018', mode:'function', category:'minna2', prompt:'„nur / nicht mehr als“ — verlangt zwingend Verneinung am Verb!', reading:'', de:'nur (+ negativ)', answer:'しか', choices:['しか','だけ','ほど','より'], hint:'Betont „zu wenig / bloß“', note:'z. B. 100円しかありません (Ich habe nur 100 Yen).' },
+      { id:'pt_fn_019', mode:'function', category:'minna2', prompt:'„obwohl / trotzdem“ — enttäuschte Erwartung oder Widerspruch', reading:'', de:'obwohl', answer:'のに', choices:['のに','ので','から','ながら'], hint:'Nach Nomen / na-Adj.: なのに', note:'Drückt oft Überraschung, Bedauern oder leichten Frust aus.' },
+      { id:'pt_fn_020', mode:'function', category:'minna2', prompt:'„da / weil“ — sachliche, höfliche Begründung', reading:'', de:'da / weil (höflich)', answer:'ので', choices:['ので','のに','より','ほど'], hint:'Nach Nomen / na-Adj.: なので', note:'Klingt milder und objektiver als から — Standard in Bitten und Entschuldigungen.' },
+      { id:'pt_fn_021', mode:'function', category:'minna2', prompt:'„gerade erst getan“ (mit た-Form) bzw. „nur/ständig“', reading:'', de:'gerade erst / lauter', answer:'ばかり', choices:['ばかり','しか','だけ','ながら'], hint:'食べ た + …', note:'Mit た-Form: subjektiv gerade eben. Mit て-Form: ständig dasselbe tun.' },
+      { id:'pt_fn_022', mode:'function', category:'minna2', prompt:'„nicht so … wie“ (verneinter Vergleich mit Adj.)', reading:'', de:'so … wie (neg.)', answer:'ほど', choices:['ほど','より','しか','だけ'], hint:'A は B ほど [neg. Adj.]', note:'Beispiel: きょうは きのうほど 寒くないです。' },
+
+      // --- 30 EINZEL-LÜCKENTEXTE ---
+      { id:'pt_s_001', mode:'sentence', category:'wa_ga', prompt:'私（ ）ドイツ人です。', reading:'わたし（は）ドイツじんです。', de:'Ich bin Deutscher.', answer:'は', choices:['は','が','を','に'], hint:'Thema des Satzes', note:'は stellt das bekannte Gesprächsthema vor („Was mich betrifft …“).' },
+      { id:'pt_s_002', mode:'sentence', category:'wa_ga', prompt:'あそこに 白い ねこ（ ）います。', reading:'あそこに しろい ねこ（が）います。', de:'Dort drüben ist eine weiße Katze.', answer:'が', choices:['は','が','を','で'], hint:'Neue Info bei いる', note:'In Existenzsätzen mit ある/いる steht das neu erwähnte Subjekt fast immer mit が.' },
+      { id:'pt_s_003', mode:'sentence', category:'wa_ga', prompt:'だれ（ ）この ケーキを 作りましたか。', reading:'だれ（が）この ケーキを つくりましたか。', de:'Wer hat diesen Kuchen gemacht?', answer:'が', choices:['は','が','を','に'], hint:'Fragewort als Subjekt', note:'Nach だれ・なに・どれ in Subjektposition steht immer が, niemals は.' },
+      { id:'pt_s_004', mode:'sentence', category:'wa_ga', prompt:'私は コーヒーは 飲みますが、おちゃ（ ）飲みません。', reading:'わたしは コーヒーは のみますが、おちゃ（は）のみません。', de:'Kaffee trinke ich, aber Tee trinke ich nicht.', answer:'は', choices:['は','が','を','に'], hint:'Gegensatz / Kontrast', note:'Kontrastives は ersetzt das Objektpartikel を.' },
+      { id:'pt_s_005', mode:'sentence', category:'ni_de', prompt:'きょう、としょかん（ ）勉強します。', reading:'きょう、としょかん（で）べんきょうします。', de:'Heute lerne ich in der Bibliothek.', answer:'で', choices:['に','で','へ','を'], hint:'Ort einer aktiven Handlung', note:'で markiert den Handlungsort (勉強する).' },
+      { id:'pt_s_006', mode:'sentence', category:'wa_ga', prompt:'駅の 前に ゆうびんきょく（ ）あります。', reading:'えきの まえに ゆうびんきょく（が）あります。', de:'Vor dem Bahnhof gibt es eine Post.', answer:'が', choices:['が','を','で','に'], hint:'Subjekt vor あります', note:'Das existierende Ding (Post) bekommt が; der Ort davor (駅の 前) trägt に.' },
+      { id:'pt_s_007', mode:'sentence', category:'ni_de', prompt:'駅の 前（ ）大きい ほんやが あります。', reading:'えきの まえ（に）おおきい ほんやが あります。', de:'Vor dem Bahnhof gibt es eine große Buchhandlung.', answer:'に', choices:['に','で','へ','を'], hint:'Ort des Existierens (ある/いる)', note:'Bei Existenzverben wie ある・いる steht der Ort mit に, nicht で.' },
+      { id:'pt_s_008', mode:'sentence', category:'ni_de', prompt:'まいにち 地下鉄（ ）会社へ 行きます。', reading:'まいにち ちかてつ（で）かいしゃへ いきます。', de:'Jeden Tag fahre ich mit der U-Bahn zur Firma.', answer:'で', choices:['に','で','と','を'], hint:'Verkehrsmittel', note:'で markiert Verkehrsmittel, Werkzeuge und Methoden.' },
+      { id:'pt_s_009', mode:'sentence', category:'ni_de', prompt:'あしたの 朝、7時（ ）おきます。', reading:'あしたの あさ、しちじ（に）おきます。', de:'Morgen früh stehe ich um 7 Uhr auf.', answer:'に', choices:['に','で','を','から'], hint:'Feste Uhrzeit', note:'Konkrete Zeitpunkte (Uhrzeit, Datum, Wochentag) nehmen に — relative Wörter wie 毎日/明日 nicht.' },
+      { id:'pt_s_010', mode:'sentence', category:'wo_ga', prompt:'かべに きれいな しゃしん（ ）はって あります。', reading:'かべに きれいな しゃしん（が）はって あります。', de:'An der Wand hängt ein schönes Foto.', answer:'が', choices:['が','を','で','に'], hint:'Ergebniszustand 〜てあります', note:'Bei transitivem Verb + てあります wird das frühere を zum Zustandssubjekt が.' },
+      { id:'pt_s_011', mode:'sentence', category:'ni_de', prompt:'しゅくだいは えんぴつ（ ）かいて ください。', reading:'しゅくだいは えんぴつ（で）かいて ください。', de:'Schreib die Hausaufgabe bitte mit Bleistift.', answer:'で', choices:['で','に','と','を'], hint:'Werkzeug / Mittel', note:'Werkzeuge und Sprachen stehen mit で (例: えんぴつで書く, 日本語で話す).' },
+      { id:'pt_s_012', mode:'sentence', category:'ni_de', prompt:'日本（ ）来てから、もう 2年に なります。', reading:'にほん（に）きてから、もう にねんに なります。', de:'Seit ich nach Japan gekommen bin, sind schon 2 Jahre vergangen.', answer:'に', choices:['に','で','を','と'], hint:'Zielpunkt / Ankunft', note:'に betont das Erreichen des Zielorts bei 来る・行く・帰る.' },
+      { id:'pt_s_013', mode:'sentence', category:'wo_ga', prompt:'私は 辛い 料理（ ）好きです。', reading:'わたしは からい りょうり（が）すきです。', de:'Ich mag scharfes Essen.', answer:'が', choices:['を','が','に','で'], hint:'Gefühls-/Vorlieben-Adjektiv 好き', note:'好き・嫌い・上手・下手・わかる verlangen が statt を.' },
+      { id:'pt_s_014', mode:'sentence', category:'minna2', prompt:'日本語の しんぶんが 少し 読めるよう（ ）なりました。', reading:'にほんごの しんぶんが すこし よめるよう（に）なりました。', de:'Ich kann jetzt ein wenig japanische Zeitungen lesen.', answer:'に', choices:['に','を','で','と'], hint:'Zustandsänderung 〜ようになる', note:'Vor なる (werden zu) steht das erreichte Ergebnis mit に (hier: ように).' },
+      { id:'pt_s_015', mode:'sentence', category:'wo_ga', prompt:'公園の 中（ ）さんぽします。', reading:'こうえんの なか（を）さんぽします。', de:'Ich gehe im Park spazieren.', answer:'を', choices:['を','に','で','へ'], hint:'Durchquerter Raum bei Bewegung', note:'Bewegungsverben wie 散歩する・歩く・渡る・出る markieren den durchquerten/verlassenen Ort mit を.' },
+      { id:'pt_s_016', mode:'sentence', category:'ni_de', prompt:'10時（ ）電車を おりて、タクシーに のりました。', reading:'じゅうじ（に）でんしゃを おりて、タクシーに のりました。', de:'Um 10 Uhr stieg ich aus dem Zug und nahm ein Taxi.', answer:'に', choices:['に','で','を','から'], hint:'Konkreter Zeitpunkt', note:'Beachte auch das Verb-Paar: 電車をおりる (aussteigen = を) vs. タクシーにのる (einsteigen = に).' },
+      { id:'pt_s_017', mode:'sentence', category:'connect', prompt:'9時（ ）5時まで 働きます。', reading:'くじ（から）ごじまで はたらきます。', de:'Ich arbeite von 9 bis 5 Uhr.', answer:'から', choices:['から','まで','より','ほど'], hint:'Startpunkt „von …“', note:'から … まで klammert Start- und Endpunkt ein.' },
+      { id:'pt_s_018', mode:'sentence', category:'connect', prompt:'この へやは きのう（ ）すずしいです。', reading:'この へやは きのう（より）すずしいです。', de:'Dieses Zimmer ist kühler als gestern.', answer:'より', choices:['より','から','まで','ほど'], hint:'Komparativ „als …“', note:'より steht direkt nach dem Vergleichsobjekt (Aは Bより Adj.).' },
+      { id:'pt_s_019', mode:'sentence', category:'connect', prompt:'かばんの 中に 本（ ）ノートなどが 入っています。', reading:'かばんの なかに ほん（や）ノートなどが はいっています。', de:'In der Tasche sind Bücher, Hefte und Ähnliches.', answer:'や', choices:['や','と','も','か'], hint:'Signalwort など am Ende', note:'や markiert eine unvollständige Beispiel-Aufzählung.' },
+      { id:'pt_s_020', mode:'sentence', category:'connect', prompt:'ともだち（ ）映画を 見に 行きました。', reading:'ともだち（と）えいがを みに いきました。', de:'Ich bin mit einem Freund ins Kino gegangen.', answer:'と', choices:['と','に','で','や'], hint:'Begleiter („zusammen mit“)', note:'と markiert die Person, mit der man etwas gemeinsam unternimmt.' },
+      { id:'pt_s_021', mode:'sentence', category:'minna2', prompt:'れいぞうこに りんごが ひとつ（ ）ありません。', reading:'れいぞうこに りんごが ひとつ（しか）ありません。', de:'Im Kühlschrank ist nur noch ein einziger Apfel.', answer:'しか', choices:['しか','だけ','ばかり','ほど'], hint:'Verneinung am Satzende (ありません)', note:'しか braucht zwingend eine negative Endung und betont „viel zu wenig / bloß“.' },
+      { id:'pt_s_022', mode:'sentence', category:'minna2', prompt:'いそがしかったので、りんごを ひとつ（ ）食べました。', reading:'いそがしかったので、りんごを ひとつ（だけ）たべました。', de:'Weil ich beschäftigt war, habe ich nur einen Apfel gegessen.', answer:'だけ', choices:['だけ','しか','ほど','より'], hint:'Positive Verbform (食べました)', note:'Bei positiver Verbform geht nur だけ, niemals しか.' },
+      { id:'pt_s_023', mode:'sentence', category:'minna2', prompt:'目ざましを かけた（ ）、ねぼうして しまいました。', reading:'めざましを かけた（のに）、ねぼうして しまいました。', de:'Obwohl ich den Wecker gestellt hatte, habe ich verschlafen.', answer:'のに', choices:['のに','ので','から','ながら'], hint:'Widerspruch / unerwartetes Ergebnis', note:'のに zeigt Enttäuschung oder Überraschung („trotzdem / obwohl“).' },
+      { id:'pt_s_024', mode:'sentence', category:'minna2', prompt:'かぜを ひいた（ ）、きょうは 休みます。', reading:'かぜを ひいた（ので）、きょうは やすみます。', de:'Da ich mich erkältet habe, bleibe ich heute zu Hause.', answer:'ので', choices:['ので','のに','より','ほど'], hint:'Höfliche, objektive Begründung', note:'ので wirkt weicher und höflicher als から — ideal bei Absagen und Bitten.' },
+      { id:'pt_s_025', mode:'sentence', category:'minna2', prompt:'おんがくを 聞き（ ）そうじを します。', reading:'おんがくを きき（ながら）そうじを します。', de:'Ich putze, während ich Musik höre.', answer:'ながら', choices:['ながら','のに','ので','ばかり'], hint:'Zwei parallele Handlungen', note:'ます-Stamm + ながら: dieselbe Person macht zwei Dinge gleichzeitig (Haupthandlung steht hinten).' },
+      { id:'pt_s_026', mode:'sentence', category:'minna2', prompt:'きょうは きのう（ ）寒くないです。', reading:'きょうは きのう（ほど）さむくないです。', de:'Heute ist es nicht so kalt wie gestern.', answer:'ほど', choices:['ほど','より','しか','だけ'], hint:'Verneinter Vergleich (〜ない)', note:'Aは Bほど [neg. Adj.] = „A ist nicht so … wie B“.' },
+      { id:'pt_s_027', mode:'sentence', category:'minna2', prompt:'さっき おひるごはんを 食べた（ ）です。', reading:'さっき おひるごはんを たべた（ばかり）です。', de:'Ich habe gerade erst zu Mittag gegessen.', answer:'ばかり', choices:['ばかり','しか','だけ','のに'], hint:'た-Form + „gerade erst“', note:'た-Form + ばかり drückt subjektiv „gerade erst passiert“ aus.' },
+      { id:'pt_s_028', mode:'sentence', category:'minna2', prompt:'電車の中で となりの 人（ ）足を ふまれました。', reading:'でんしゃの なかで となりの ひと（に）あしを ふまれました。', de:'Im Zug trat mir mein Sitznachbar auf den Fuß (Passiv).', answer:'に', choices:['に','で','を','が'], hint:'Handelnde Person beim Passiv', note:'Im Passiv (〜られる) wird der Verursacher mit に markiert.' },
+      { id:'pt_s_029', mode:'sentence', category:'minna2', prompt:'先生（ ）新しい じしょを いただきました。', reading:'せんせい（に）あたらしい じしょを いただきました。', de:'Ich habe von der Lehrerin ein neues Wörterbuch bekommen.', answer:'に', choices:['に','を','へ','で'], hint:'Quelle bei いただく / もらう', note:'Bei もらう・いただく markiert に die gebende Person (bei Institutionen meist から).' },
+      { id:'pt_s_030', mode:'sentence', category:'minna2', prompt:'部長は たなかさん（ ）出張に 行かせました。', reading:'ぶちょうは たなかさん（を）しゅっちょうに いかせました。', de:'Der Abteilungsleiter ließ Herrn Tanaka auf Geschäftsreise gehen.', answer:'を', choices:['を','が','で','へ'], hint:'Kausativ + intransitives Verb (行く)', note:'Beim Kausativ eines intransitiven Verbs steht die ausführende Person meist mit を (bei transitiven mit に).' },
+
+      // --- 10 MEHRFACH-LÜCKEN-SÄTZE ---
+      { id:'pt_m_001', mode:'multi', category:'basic', prompt:'私（1）毎日 電車（2）会社（3）行きます。', reading:'わたし（は）まいにち でんしゃ（で）かいしゃ（に）いきます。', de:'Ich fahre jeden Tag mit dem Zug zur Firma.', blanks:['は','で','に/へ'], hint:'Thema • Verkehrsmittel • Ziel', note:'1: は (Thema), 2: で (Verkehrsmittel), 3: に oder へ (Ziel/Richtung).' },
+      { id:'pt_m_002', mode:'multi', category:'basic', prompt:'きのう ともだち（1）デパート（2）くつ（3）買いました。', reading:'きのう ともだち（と）デパート（で）くつ（を）かいました。', de:'Gestern habe ich mit einem Freund im Kaufhaus Schuhe gekauft.', blanks:['と','で','を'], hint:'Begleiter • Handlungsort • Objekt', note:'1: と (mit), 2: で (Ort der Handlung), 3: を (direktes Objekt).' },
+      { id:'pt_m_003', mode:'multi', category:'ni_de', prompt:'あそこ（1）ある たてもの（2）前（3）待ちます。', reading:'あそこ（に）ある たてもの（の）まえ（で）まちます。', de:'Ich warte vor dem Gebäude dort drüben.', blanks:['に','の','で'], hint:'Existenzort • Genitiv • Handlungsort', note:'1: に (ある), 2: の (Nomen-Verknüpfung), 3: で (Handlung 待つ!).' },
+      { id:'pt_m_004', mode:'multi', category:'wa_ga', prompt:'私（1）カメラ（2）ほしいですが、お金（3）ありません。', reading:'わたし（は）カメラ（が）ほしいですが、おかね（が）ありません。', de:'Ich möchte eine Kamera, aber ich habe kein Geld.', blanks:['は','が','が'], hint:'Thema • Wunsch • Existenz-Verneinung', note:'1: は (Thema), 2: が (mit ほしい), 3: が (mit ありません).' },
+      { id:'pt_m_005', mode:'multi', category:'basic', prompt:'あした（1）母の たんじょうびなので、母（2）花（3）あげます。', reading:'あした（は）ははの たんじょうびなので、はは（に）はな（を）あげます。', de:'Weil morgen der Geburtstag meiner Mutter ist, schenke ich ihr Blumen.', blanks:['は','に','を'], hint:'Thema • Empfänger • Objekt', note:'1: は (Thema), 2: に (Empfängerin bei あげる), 3: を (Geschenk).' },
+      { id:'pt_m_006', mode:'multi', category:'connect', prompt:'家（1）会社（2）自転車（3）20分 かかります。', reading:'いえ（から）かいしゃ（まで）じてんしゃ（で）20ぷん かかります。', de:'Von zu Hause bis zur Firma dauert es mit dem Fahrrad 20 Minuten.', blanks:['から','まで','で'], hint:'Start • Ziel • Verkehrsmittel', note:'1: から (ab/von), 2: まで (bis), 3: で (mit dem Fahrrad).' },
+      { id:'pt_m_007', mode:'multi', category:'minna2', prompt:'日本（1）来てから、すし（2）食べられるよう（3）なりました。', reading:'にほん（に）きてから、すし（が）たべられるよう（に）なりました。', de:'Seit ich nach Japan gekommen bin, kann ich Sushi essen.', blanks:['に','が/を','に'], hint:'Ziel • Potentialform • 〜ようになる', note:'1: に (Ziel von 来る), 2: が (Lehrbuch-Standard bei Potentialform; umgangssprachlich auch を), 3: に (〜ようになる).' },
+      { id:'pt_m_008', mode:'multi', category:'minna2', prompt:'弟（1）雨（2）ぬれて、かぜ（3）ひいて しまいました。', reading:'おとうと（は）あめ（に）ぬれて、かぜ（を）ひいて しまいました。', de:'Mein kleiner Bruder wurde vom Regen nass und hat sich erkältet.', blanks:['は','に','を'], hint:'Thema • Ursache/Einwirkung • Objekt', note:'1: は (Thema), 2: に (feste Verbindung 雨にぬれる), 3: を (feste Wendung かぜをひく).' },
+      { id:'pt_m_009', mode:'multi', category:'minna2', prompt:'かべ（1）地図（2）はって ある（3）、すぐ 分かります。', reading:'かべ（に）ちず（が）はって ある（ので）、すぐ わかります。', de:'Da eine Karte an der Wand hängt, findet man sich sofort zurecht.', blanks:['に','が','ので'], hint:'Ort • Ergebniszustand • Grund', note:'1: に (Ort bei てある), 2: が (Subjekt bei てある), 3: ので (Begründung).' },
+      { id:'pt_m_010', mode:'multi', category:'minna2', prompt:'さいふ（1）1000円（2）入って いなかった（3）、タクシーに乗れませんでした。', reading:'さいふ（に）1000えん（しか）はいって いなかった（ので）、タクシーにのれませんでした。', de:'Weil nur 1.000 Yen im Portemonnaie waren, konnte ich kein Taxi nehmen.', blanks:['に','しか','ので'], hint:'Ort • „nur“ (+ negativ) • Grund', note:'1: に (Ort bei 入っている), 2: しか (mit Verneinung いなかった!), 3: ので (Begründung).' }
+    ];
+
+    const ROMAJI = {
+      kya:'きゃ',kyu:'きゅ',kyo:'きょ',gya:'ぎゃ',gyu:'ぎゅ',gyo:'ぎょ',
+      sha:'しゃ',shu:'しゅ',sho:'しょ',sya:'しゃ',syu:'しゅ',syo:'しょ',
+      cha:'ちゃ',chu:'ちゅ',cho:'ちょ',tya:'ちゃ',tyu:'ちゅ',tyo:'ちょ',
+      ja:'じゃ',ju:'じゅ',jo:'じょ',nya:'にゃ',nyu:'にゅ',nyo:'にょ',
+      hya:'ひゃ',hyu:'ひゅ',hyo:'ひょ',bya:'びゃ',byu:'びゅ',byo:'びょ',
+      pya:'ぴゃ',pyu:'ぴゅ',pyo:'ぴょ',mya:'みゃ',myu:'みゅ',myo:'みょ',
+      rya:'りゃ',ryu:'りゅ',ryo:'りょ',shi:'し',chi:'ち',tsu:'つ',
+      ka:'か',ki:'き',ku:'く',ke:'け',ko:'こ',ga:'が',gi:'ぎ',gu:'ぐ',ge:'げ',go:'ご',
+      sa:'さ',si:'し',su:'す',se:'せ',so:'そ',za:'ざ',zi:'じ',ji:'じ',zu:'ず',ze:'ぜ',zo:'ぞ',
+      ta:'た',ti:'ち',tu:'つ',te:'て',to:'と',da:'だ',di:'ぢ',du:'づ',de:'で',do:'ど',
+      na:'な',ni:'に',nu:'ぬ',ne:'ね',no:'の',
+      ha:'は',hi:'ひ',hu:'ふ',fu:'ふ',he:'へ',ho:'ほ',
+      ba:'ば',bi:'び',bu:'ぶ',be:'べ',bo:'ぼ',pa:'ぱ',pi:'ぴ',pu:'ぷ',pe:'ぺ',po:'ぽ',
+      ma:'ま',mi:'み',mu:'む',me:'め',mo:'も',ya:'や',yu:'ゆ',yo:'よ',
+      ra:'ら',ri:'り',ru:'る',re:'れ',ro:'ろ',wa:'わ',wo:'を',
+      a:'あ',i:'い',u:'う',e:'え',o:'お'
+    };
+
+    const PRON_ALIASES = { 'wa':'は', 'e':'へ', 'o':'を' };
+
+    let activeConfigKey = CONFIG_KEYS[0];
+    let config = {};
+    for (const k of CONFIG_KEYS) {
+      const val = loadJson(k, null);
+      if (val && (val.supabaseUrl || val.geminiKey)) { config = val; activeConfigKey = k; break; }
+    }
+    let items = loadJson(CUSTOM_DECK_KEY, null) || DEFAULT_ITEMS;
+    let progress = loadJson(PROG_KEY, {});
+    let kanjiDb = {};
+    let sbClient = null, currentUser = null;
+    let queue = [], currentItem = null, answered = false, totalInSession = 0;
+    let lastFocusedInput = null;
+
+    function loadJson(key, fallback) {
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+      catch { return fallback; }
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+    function katakanaToHiragana(str) {
+      return str.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    }
+    function romajiToHiragana(input) {
+      const s = katakanaToHiragana(String(input || '').trim().toLowerCase());
+      let out = '', i = 0;
+      while (i < s.length) {
+        const c = s[i], next = s[i + 1];
+        if (c === 'n') {
+          if (next === "'") { out += 'ん'; i += 2; continue; }
+          if (!next || !'aiueoy'.includes(next)) { out += 'ん'; i += 1; continue; }
+        }
+        const t3 = s.slice(i, i + 3), t2 = s.slice(i, i + 2);
+        if (ROMAJI[t3]) { out += ROMAJI[t3]; i += 3; continue; }
+        if (ROMAJI[t2]) { out += ROMAJI[t2]; i += 2; continue; }
+        if (ROMAJI[c]) { out += ROMAJI[c]; i += 1; continue; }
+        out += c; i += 1;
+      }
+      return out;
+    }
+    function extractKanji(text) {
+      return [...new Set(String(text || '').match(/[\u4e00-\u9faf\u3005]/g) || [])];
+    }
+    function checkSingleParticle(rawVal, spec) {
+      const cleaned = String(rawVal || '').trim().toLowerCase().replace(/\s+/g, '');
+      const hira = katakanaToHiragana(romajiToHiragana(cleaned));
+      const targets = String(spec || '').split('/').map(x => katakanaToHiragana(x.trim())).filter(Boolean);
+      if (targets.some(t => t === cleaned || t === hira)) {
+        return { ok: true, usedAlias: false };
+      }
+      const alias = PRON_ALIASES[cleaned];
+      if (alias && targets.includes(alias)) {
+        return { ok: true, usedAlias: true, typed: cleaned, actual: alias };
+      }
+      return { ok: false, usedAlias: false };
+    }
+    function fillPromptHtml(item) {
+      if (item.mode === 'multi') {
+        const blanks = item.blanks || [];
+        return esc(item.prompt).replace(/（(\d+)）/g, (_, n) => {
+          const val = (blanks[Number(n) - 1] || '').split('/')[0];
+          return `<span class="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-emerald-200 text-emerald-950 font-black">${esc(val)}</span>`;
+        });
+      }
+      if (item.mode === 'sentence') {
+        const ans = String(item.answer || '').split('/')[0];
+        return esc(item.prompt).replace(/（[\s ]*）/g,
+          `<span class="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-emerald-200 text-emerald-950 font-black">${esc(ans)}</span>`
+        );
+      }
+      return esc(item.answer);
+    }
+
+    function parseCsv(text) {
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim().length);
+      if (lines.length < 2) return [];
+      const delim = (lines[0].match(/;/g) || []).length >= (lines[0].match(/,/g) || []).length ? ';' : ',';
+      const splitLine = (line) => {
+        const cols = []; let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"' && line[i + 1] === '"' && inQ) { cur += '"'; i++; }
+          else if (ch === '"') inQ = !inQ;
+          else if (ch === delim && !inQ) { cols.push(cur); cur = ''; }
+          else cur += ch;
+        }
+        cols.push(cur);
+        return cols.map(v => v.trim());
+      };
+      const headers = splitLine(lines[0]).map(h => h.toLowerCase());
+      return lines.slice(1).map((line, idx) => {
+        const vals = splitLine(line);
+        const o = {};
+        headers.forEach((h, i) => { o[h] = vals[i] || ''; });
+        const mode = ['function','sentence','multi'].includes(o.mode) ? o.mode : 'sentence';
+        return {
+          id: o.id || `pt_u_${Date.now()}_${idx}`,
+          mode,
+          category: CAT_LABELS[o.category] ? o.category : 'minna2',
+          prompt: o.prompt || '',
+          reading: o.reading || '',
+          de: o.de || '',
+          answer: o.answer || '',
+          blanks: o.blanks ? o.blanks.split('|').map(x => x.trim()).filter(Boolean) : [],
+          choices: o.choices ? o.choices.split('|').map(x => x.trim()).filter(Boolean) : [],
+          hint: o.hint || '',
+          note: o.note || '',
+          kanji: o.kanji ? o.kanji.split('|').map(x => x.trim()).filter(Boolean) : extractKanji(o.prompt)
+        };
+      });
+    }
+
+    function initQuickTap() {
+      const grid = document.getElementById('quickTapGrid');
+      grid.innerHTML = '';
+      QUICK_PARTICLES.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = p;
+        btn.className = 'jp-font text-sm font-bold px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-teal-100 hover:text-teal-900 border border-gray-200 transition';
+        btn.addEventListener('click', () => {
+          if (answered || !currentItem) return;
+          if (currentItem.mode === 'multi') {
+            const inputs = [...document.querySelectorAll('.multi-input')];
+            const target = (lastFocusedInput && inputs.includes(lastFocusedInput)) ? lastFocusedInput : (inputs.find(i => !i.value.trim()) || inputs[0]);
+            if (target) {
+              target.value = p;
+              const nextEmpty = inputs.find(i => !i.value.trim());
+              if (nextEmpty) { nextEmpty.focus(); lastFocusedInput = nextEmpty; }
+              else target.focus();
+            }
+          } else {
+            const inp = document.getElementById('singleInput');
+            inp.value = p;
+            updateSinglePreview(p);
+            inp.focus();
+          }
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function updateSinglePreview(raw) {
+      const wrap = document.getElementById('singlePreview');
+      const cleaned = String(raw || '').trim().toLowerCase();
+      if (!cleaned) { wrap.classList.add('hidden'); return; }
+      const converted = PRON_ALIASES[cleaned] ? `${romajiToHiragana(cleaned)} (als Partikel: ${PRON_ALIASES[cleaned]})` : romajiToHiragana(cleaned);
+      document.getElementById('singlePreviewVal').textContent = converted;
+      wrap.classList.remove('hidden');
+    }
+
+    // --- SUPABASE ---
+    function initSupabase() {
+      const dot = document.getElementById('cloudDot');
+      if (config.supabaseUrl && config.supabaseKey && window.supabase) {
+        try {
+          sbClient = window.supabase.createClient(config.supabaseUrl, config.supabaseKey);
+          sbClient.auth.getSession().then(({ data }) => {
+            currentUser = data?.session?.user || null;
+            updateAuthUI();
+            if (currentUser) pullProgress();
+          });
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        } catch { dot.className = 'w-2.5 h-2.5 rounded-full bg-red-400'; }
+      } else {
+        sbClient = null; currentUser = null;
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        updateAuthUI();
+      }
+    }
+    function updateAuthUI() {
+      document.getElementById('authLabel').textContent = currentUser ? 'Status: Verbunden' : (sbClient ? 'Status: Bereit zum Login' : 'Status: Lokal (offline)');
+      document.getElementById('authOutBox').classList.toggle('hidden', !!currentUser);
+      document.getElementById('authInBox').classList.toggle('hidden', !currentUser);
+      if (currentUser) document.getElementById('authEmailText').textContent = currentUser.email;
+    }
+    async function saveProgress(itemId) {
+      localStorage.setItem(PROG_KEY, JSON.stringify(progress));
+      if (!sbClient || !currentUser) return;
+      const p = progress[itemId] || {};
+      await sbClient.from('user_progress').upsert({
+        user_id: currentUser.id,
+        item_id: itemId,
+        srs_stage: p.srs_stage || 0,
+        next_review_at: p.next_review_at || 0,
+        custom_mnemonic: p.custom_mnemonic || '',
+        ai_mnemonic: p.ai_mnemonic || '',
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id,item_id' });
+    }
+    async function pullProgress() {
+      if (!sbClient || !currentUser) return;
+      const { data, error } = await sbClient.from('user_progress').select('*').eq('user_id', currentUser.id).like('item_id', 'pt_%');
+      if (error || !data) return;
+      data.forEach(row => {
+        const local = progress[row.item_id] || {};
+        progress[row.item_id] = {
+          srs_stage: row.srs_stage || 0,
+          next_review_at: Number(row.next_review_at) || 0,
+          custom_mnemonic: row.custom_mnemonic || '',
+          ai_mnemonic: row.ai_mnemonic || '',
+          wrong_count: local.wrong_count || 0,
+          last_reviewed_at: local.last_reviewed_at || 0
+        };
+      });
+      localStorage.setItem(PROG_KEY, JSON.stringify(progress));
+      updateStats();
+      renderList();
+    }
+
+    async function loadKanjiDb() {
+      const badge = document.getElementById('kanjiDbBadge');
+      try {
+        const res = await fetch('./dist/app_kanji.json');
+        if (!res.ok) throw new Error();
+        kanjiDb = await res.json();
+        badge.textContent = `app_kanji: ${Object.keys(kanjiDb).length}`;
+        badge.className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+      } catch {
+        badge.textContent = 'app_kanji: nicht geladen';
+      }
+    }
+
+    function updateStats() {
+      const now = Date.now();
+      const due = items.filter(it => {
+        const p = progress[it.id];
+        return !p || !p.srs_stage || (p.srs_stage < 9 && (!p.next_review_at || p.next_review_at <= now));
+      }).length;
+      document.getElementById('dueBadge').textContent = `${due} fällig / neu`;
+      const fnC = items.filter(i => i.mode === 'function').length;
+      const sC = items.filter(i => i.mode === 'sentence').length;
+      const mC = items.filter(i => i.mode === 'multi').length;
+      document.getElementById('deckMeta').textContent = `${items.length} Karten (${fnC} Funktionen, ${sC} Satz-Lücken, ${mC} Kombi-Sätze)`;
+    }
+
+    function buildQueue() {
+      const typeF = document.getElementById('filterType').value;
+      const catF = document.getElementById('filterCat').value;
+      const modeF = document.getElementById('filterMode').value;
+      const now = Date.now();
+
+      queue = items.filter(it => {
+        if (typeF !== 'all' && it.mode !== typeF) return false;
+        if (catF !== 'all' && it.category !== catF) return false;
+        if (modeF === 'srs') {
+          const p = progress[it.id];
+          if (p && p.srs_stage >= 9) return false;
+          if (p && p.srs_stage >= 1 && p.next_review_at > now) return false;
+        }
+        return true;
+      });
+
+      if (modeF === 'cram') {
+        for (let i = queue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [queue[i], queue[j]] = [queue[j], queue[i]];
+        }
+      } else {
+        queue.sort((a, b) => {
+          const pa = progress[a.id] || {}, pb = progress[b.id] || {};
+          const sa = (pa.wrong_count || 0) * 50 + Math.min((now - (pa.last_reviewed_at || 0)) / 3600e3, 500);
+          const sb = (pb.wrong_count || 0) * 50 + Math.min((now - (pb.last_reviewed_at || 0)) / 3600e3, 500);
+          return sb - sa;
+        });
+      }
+      totalInSession = queue.length;
+      renderCard();
+    }
+
+    function renderCard() {
+      const empty = document.getElementById('quizEmpty');
+      const card = document.getElementById('quizCard');
+      if (!queue.length) {
+        empty.classList.remove('hidden'); card.classList.add('hidden'); return;
+      }
+      empty.classList.add('hidden'); card.classList.remove('hidden');
+      currentItem = queue[0];
+      answered = false;
+      const meta = MODE_META[currentItem.mode] || MODE_META.sentence;
+      const p = progress[currentItem.id] || {};
+      const showDe = document.getElementById('toggleDe').checked;
+      const showHint = document.getElementById('toggleHint').checked;
+      const inputStyle = document.getElementById('filterInputStyle').value;
+      const useMcq = inputStyle === 'mcq' && currentItem.mode !== 'multi' && (currentItem.choices?.length > 0);
+
+      document.getElementById('cardHeader').className = `${meta.cls} text-white py-9 px-6 text-center relative`;
+      document.getElementById('cardTypeBadge').textContent = meta.label;
+      document.getElementById('cardCatBadge').textContent = CAT_LABELS[currentItem.category] || currentItem.category;
+      document.getElementById('cardCounter').textContent = `${queue.length} / ${totalInSession}`;
+      document.getElementById('cardMainPrompt').textContent = currentItem.prompt;
+      document.getElementById('cardSubPrompt').textContent = (currentItem.mode !== 'function' && showDe) ? currentItem.de : '';
+
+      const hintEl = document.getElementById('cardHintPrompt');
+      if (showHint && currentItem.hint) { hintEl.textContent = `Hinweis: ${currentItem.hint}`; hintEl.classList.remove('hidden'); }
+      else hintEl.classList.add('hidden');
+
+      const pTag = document.getElementById('cardPriorityTag');
+      if ((p.wrong_count || 0) >= 2) { pTag.textContent = `⚠ Oft falsch (${p.wrong_count}×)`; pTag.classList.remove('hidden'); }
+      else pTag.classList.add('hidden');
+
+      document.getElementById('cardPromptBar').className = `${meta.barCls} text-center py-2.5 px-4 text-xs sm:text-sm font-extrabold uppercase tracking-wide`;
+      document.getElementById('cardPromptBar').textContent = meta.barText;
+
+      document.getElementById('singleForm').classList.toggle('hidden', currentItem.mode === 'multi' || useMcq);
+      document.getElementById('multiForm').classList.toggle('hidden', currentItem.mode !== 'multi');
+      document.getElementById('quickTapWrap').classList.toggle('hidden', useMcq);
+      document.getElementById('mcqGrid').classList.toggle('hidden', !useMcq);
+      document.getElementById('singlePreview').classList.add('hidden');
+      document.getElementById('feedbackBox').classList.add('hidden');
+      document.getElementById('infoDrawer').classList.add('hidden');
+
+      if (currentItem.mode === 'multi') {
+        const container = document.getElementById('multiInputs');
+        const blanks = currentItem.blanks || [];
+        container.innerHTML = '';
+        blanks.forEach((_, idx) => {
+          const wrap = document.createElement('label');
+          wrap.className = 'block';
+          wrap.innerHTML = `<span class="text-xs font-bold text-gray-600 uppercase block mb-1">Lücke (${idx + 1})</span>`;
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.autocomplete = 'off';
+          inp.placeholder = `Partikel ${idx + 1}`;
+          inp.className = 'multi-input w-full text-center text-lg font-bold border-2 border-gray-300 rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-600 jp-font';
+          inp.addEventListener('focus', () => { lastFocusedInput = inp; });
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !answered) {
+              const all = [...document.querySelectorAll('.multi-input')];
+              const nextEmpty = all.find(x => x !== inp && !x.value.trim());
+              if (nextEmpty) { e.preventDefault(); nextEmpty.focus(); }
+            }
+          });
+          wrap.appendChild(inp);
+          container.appendChild(wrap);
+        });
+        const first = container.querySelector('.multi-input');
+        if (first) { first.focus(); lastFocusedInput = first; }
+      } else if (useMcq) {
+        const mcq = document.getElementById('mcqGrid');
+        mcq.innerHTML = '';
+        [...currentItem.choices].sort(() => Math.random() - 0.5).forEach((choice, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.choice = choice;
+          btn.className = 'mcq-btn px-4 py-3.5 rounded-xl border-2 border-gray-200 hover:border-teal-600 hover:bg-teal-50 font-bold jp-font text-lg transition flex items-center justify-center gap-2';
+          btn.innerHTML = `<span class="text-xs bg-gray-100 text-gray-600 rounded px-1.5 py-0.5">${idx + 1}</span><span>${esc(choice)}</span>`;
+          btn.addEventListener('click', () => gradeSingle(choice, btn));
+          mcq.appendChild(btn);
+        });
+      } else {
+        const inp = document.getElementById('singleInput');
+        inp.value = ''; inp.disabled = false;
+        inp.className = 'flex-1 text-center text-xl font-bold border-2 border-gray-300 rounded-xl px-4 py-3 focus:outline-none focus:border-teal-600 jp-font';
+        inp.focus(); lastFocusedInput = inp;
+      }
+
+      // Kanji-Infos + Notizen füllen
+      const kList = (currentItem.kanji && currentItem.kanji.length) ? currentItem.kanji : extractKanji(currentItem.prompt);
+      const kWrap = document.getElementById('infoKanjiWrap');
+      const kGrid = document.getElementById('infoKanjiGrid');
+      if (kList.length && currentItem.mode !== 'function') {
+        kGrid.innerHTML = kList.map(ch => {
+          const kd = kanjiDb[ch];
+          const meaning = kd ? (kd.m || kd.meanings || []).slice(0, 2).join(', ') : 'kein Eintrag';
+          const reads = kd ? [...(kd.on || kd.on_readings || []).slice(0, 1), ...(kd.kun || kd.kun_readings || []).slice(0, 1)].join(' / ') : '';
+          return `<div class="bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-pink-600 text-white jp-font font-black flex items-center justify-center">${esc(ch)}</span>
+            <div class="text-[11px] leading-tight"><div class="font-bold text-gray-800">${esc(meaning || '–')}</div><div class="text-gray-500 jp-font">${esc(reads)}</div></div>
+          </div>`;
+        }).join('');
+        kWrap.classList.remove('hidden');
+      } else kWrap.classList.add('hidden');
+
+      const aiBox = document.getElementById('infoAiBox');
+      if (p.ai_mnemonic) { aiBox.textContent = p.ai_mnemonic; aiBox.classList.remove('hidden'); } else aiBox.classList.add('hidden');
+      document.getElementById('infoCustomNote').value = p.custom_mnemonic || '';
+    }
+
+    async function showFeedback(ok, aliasTips = []) {
+      const fb = document.getElementById('feedbackBox');
+      const title = document.getElementById('feedbackTitle');
+      const filled = document.getElementById('feedbackFilled');
+      const rd = document.getElementById('feedbackReading');
+      const deEl = document.getElementById('feedbackDe');
+      const note = document.getElementById('feedbackNote');
+      const aliasEl = document.getElementById('feedbackAliasTip');
+
+      fb.classList.remove('hidden');
+      fb.className = `rounded-xl p-4 text-sm space-y-2.5 ${ok ? 'bg-emerald-100 text-emerald-950' : 'bg-red-100 text-red-950'}`;
+      title.textContent = ok
+        ? '✓ Richtig!'
+        : `✗ Falsch. Richtig wäre: ${currentItem.mode === 'multi' ? currentItem.blanks.join(' / ') : currentItem.answer}`;
+
+      if (currentItem.mode !== 'function') {
+        filled.innerHTML = fillPromptHtml(currentItem);
+        filled.classList.remove('hidden');
+        rd.textContent = currentItem.reading ? `Lesung: ${currentItem.reading}` : '';
+        rd.classList.toggle('hidden', !currentItem.reading);
+        deEl.textContent = currentItem.de ? `Deutsch: ${currentItem.de}` : '';
+        deEl.classList.toggle('hidden', !currentItem.de);
+      } else {
+        filled.classList.add('hidden'); rd.classList.add('hidden'); deEl.classList.add('hidden');
+      }
+      note.textContent = currentItem.note || '';
+      if (aliasTips.length) {
+        aliasEl.textContent = `Schreibweisetipp: ${aliasTips.join(' • ')}`;
+        aliasEl.classList.remove('hidden');
+      } else aliasEl.classList.add('hidden');
+
+      if (!progress[currentItem.id]) progress[currentItem.id] = { srs_stage: 0, wrong_count: 0 };
+      progress[currentItem.id].last_reviewed_at = Date.now();
+      if (ok) {
+        progress[currentItem.id].srs_stage = Math.min(9, (progress[currentItem.id].srs_stage || 0) + 1);
+        progress[currentItem.id].next_review_at = Date.now() + SRS_INTERVALS[progress[currentItem.id].srs_stage];
+        queue.shift();
+      } else {
+        progress[currentItem.id].srs_stage = Math.max(1, (progress[currentItem.id].srs_stage || 1) - 1);
+        progress[currentItem.id].wrong_count = (progress[currentItem.id].wrong_count || 0) + 1;
+        progress[currentItem.id].next_review_at = Date.now();
+        queue.push(queue.shift());
+      }
+      await saveProgress(currentItem.id);
+      updateStats();
+      renderList();
+    }
+
+    async function gradeSingle(rawVal, clickedBtn = null) {
+      if (!currentItem || answered || !String(rawVal || '').trim()) return;
+      answered = true;
+      const res = checkSingleParticle(rawVal, currentItem.answer);
+      const tips = res.usedAlias ? [`„${res.typed}“ wird als Partikel ${res.actual} geschrieben`] : [];
+      if (clickedBtn) {
+        document.querySelectorAll('.mcq-btn').forEach(b => {
+          b.disabled = true;
+          if (checkSingleParticle(b.dataset.choice, currentItem.answer).ok) b.classList.add('bg-emerald-100', 'border-emerald-600', 'text-emerald-950');
+          else if (b === clickedBtn && !res.ok) b.classList.add('bg-red-100', 'border-red-600', 'text-red-950', 'shake');
+        });
+      } else {
+        const inp = document.getElementById('singleInput');
+        inp.disabled = true;
+        inp.classList.add(res.ok ? 'bg-emerald-50' : 'bg-red-50', res.ok ? 'border-emerald-600' : 'border-red-600', res.ok ? 'text-emerald-950' : 'text-red-950');
+        if (!res.ok) inp.classList.add('shake');
+      }
+      await showFeedback(res.ok, tips);
+    }
+
+    async function gradeMulti() {
+      if (!currentItem || answered) return;
+      const inputs = [...document.querySelectorAll('.multi-input')];
+      if (inputs.some(i => !i.value.trim())) return;
+      answered = true;
+      let allOk = true;
+      const tips = [];
+      inputs.forEach((inp, idx) => {
+        const res = checkSingleParticle(inp.value, currentItem.blanks[idx]);
+        if (res.usedAlias) tips.push(`(${idx + 1}): „${res.typed}“ → ${res.actual}`);
+        inp.disabled = true;
+        if (res.ok) inp.classList.add('bg-emerald-50', 'border-emerald-600', 'text-emerald-950');
+        else { allOk = false; inp.classList.add('bg-red-50', 'border-red-600', 'text-red-950', 'shake'); }
+      });
+      await showFeedback(allOk, tips);
+    }
+
+    function renderList() {
+      const q = (document.getElementById('listSearch').value || '').trim().toLowerCase();
+      const tf = document.getElementById('listTypeFilter').value;
+      const rows = items.filter(it => {
+        if (tf !== 'all' && it.mode !== tf) return false;
+        if (!q) return true;
+        const ans = it.mode === 'multi' ? (it.blanks || []).join(' ') : it.answer;
+        return [it.prompt, it.de, it.note, ans, CAT_LABELS[it.category] || ''].join(' ').toLowerCase().includes(q);
+      });
+      document.getElementById('listCount').textContent = rows.length;
+      document.getElementById('listBody').innerHTML = rows.map(it => {
+        const m = MODE_META[it.mode] || MODE_META.sentence;
+        const s = progress[it.id]?.srs_stage || 0;
+        const ans = it.mode === 'multi' ? (it.blanks || []).join(' / ') : it.answer;
+        return `<tr>
+          <td class="px-3 py-2 align-top"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-white ${m.cls}">${m.label}</span></td>
+          <td class="px-3 py-2 align-top jp-font font-semibold text-gray-900">${esc(it.prompt)}<div class="text-[11px] font-normal text-gray-500">${esc(it.de)}</div></td>
+          <td class="px-3 py-2 align-top jp-font font-black text-teal-800 whitespace-nowrap">${esc(ans)}</td>
+          <td class="px-3 py-2 align-top text-gray-700">${esc(it.note)}</td>
+          <td class="px-3 py-2 align-top font-bold text-gray-500 whitespace-nowrap">${s === 0 ? 'Neu' : `SRS ${s}`}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // --- TABS & EVENTS ---
+    function switchTab(tab) {
+      const isQuiz = tab === 'quiz';
+      document.getElementById('viewQuiz').classList.toggle('hidden', !isQuiz);
+      document.getElementById('viewList').classList.toggle('hidden', isQuiz);
+      document.getElementById('tabQuizBtn').className = isQuiz ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-50 text-teal-700' : 'px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:bg-gray-100';
+      document.getElementById('tabListBtn').className = !isQuiz ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-50 text-teal-700' : 'px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:bg-gray-100';
+      if (!isQuiz) renderList();
+    }
+
+    document.getElementById('tabQuizBtn').addEventListener('click', () => switchTab('quiz'));
+    document.getElementById('tabListBtn').addEventListener('click', () => switchTab('list'));
+    document.getElementById('singleInput').addEventListener('input', e => updateSinglePreview(e.target.value));
+    document.getElementById('singleForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (answered) renderCard();
+      else gradeSingle(document.getElementById('singleInput').value);
+    });
+    document.getElementById('multiForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (answered) renderCard();
+      else gradeMulti();
+    });
+    document.getElementById('nextBtn').addEventListener('click', renderCard);
+    document.getElementById('toggleInfoBtn').addEventListener('click', () => document.getElementById('infoDrawer').classList.toggle('hidden'));
+    document.getElementById('startQuizBtn').addEventListener('click', buildQueue);
+    ['filterType', 'filterCat', 'filterMode', 'filterInputStyle'].forEach(id => document.getElementById(id).addEventListener('change', buildQueue));
+    ['toggleDe', 'toggleHint'].forEach(id => document.getElementById(id).addEventListener('change', () => { if (currentItem) { document.getElementById('cardSubPrompt').textContent = (currentItem.mode !== 'function' && document.getElementById('toggleDe').checked) ? currentItem.de : ''; const h = document.getElementById('cardHintPrompt'); if (document.getElementById('toggleHint').checked && currentItem.hint) { h.textContent = `Hinweis: ${currentItem.hint}`; h.classList.remove('hidden'); } else h.classList.add('hidden'); } }));
+    document.getElementById('listSearch').addEventListener('input', renderList);
+    document.getElementById('listTypeFilter').addEventListener('change', renderList);
+    document.getElementById('infoCustomNote').addEventListener('blur', async e => {
+      if (!currentItem) return;
+      if (!progress[currentItem.id]) progress[currentItem.id] = { srs_stage: 0, wrong_count: 0 };
+      progress[currentItem.id].custom_mnemonic = e.target.value;
+      await saveProgress(currentItem.id);
+    });
+    document.addEventListener('keydown', e => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (answered && e.key === 'Enter') { e.preventDefault(); renderCard(); return; }
+      if (!answered && ['1','2','3','4'].includes(e.key)) {
+        const btns = document.querySelectorAll('.mcq-btn');
+        const idx = Number(e.key) - 1;
+        if (btns[idx]) btns[idx].click();
+      }
+    });
+
+    // AI
+    document.getElementById('aiExplainBtn').addEventListener('click', async () => {
+      if (!currentItem) return;
+      if (!config.geminiKey) { alert('Bitte Gemini API Key unter „Cloud“ eintragen.'); document.getElementById('cloudModal').classList.remove('hidden'); return; }
+      const btn = document.getElementById('aiExplainBtn');
+      const box = document.getElementById('infoAiBox');
+      btn.disabled = true; btn.textContent = '⏳...';
+      const ans = currentItem.mode === 'multi' ? currentItem.blanks.join(' / ') : currentItem.answer;
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(config.geminiKey)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: `Erkläre kurz und anschaulich auf Deutsch, warum hier das Partikel „${ans}“ richtig ist (inkl. Abgrenzung zum typischen Fehler-Partikel): "${currentItem.prompt}" (${currentItem.de}).` }] }] })
+        });
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Keine Antwort.';
+        if (!progress[currentItem.id]) progress[currentItem.id] = { srs_stage: 0, wrong_count: 0 };
+        progress[currentItem.id].ai_mnemonic = text;
+        await saveProgress(currentItem.id);
+        box.textContent = text; box.classList.remove('hidden');
+      } catch (err) { alert('Fehler: ' + err.message); }
+      finally { btn.disabled = false; btn.textContent = '✨ KI-Erklärung'; }
+    });
+
+    // Import Modal
+    const openImp = () => document.getElementById('importModal').classList.remove('hidden');
+    document.getElementById('openImportBtn').addEventListener('click', openImp);
+    document.getElementById('openImportMobileBtn').addEventListener('click', openImp);
+    document.getElementById('closeImportBtn').addEventListener('click', () => document.getElementById('importModal').classList.add('hidden'));
+    document.getElementById('importFileInput').addEventListener('change', async e => {
+      const file = e.target.files[0]; if (!file) return;
+      const st = document.getElementById('importStatus');
+      try {
+        const text = await file.text();
+        const isJson = file.name.toLowerCase().endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{');
+        let loaded = [];
+        if (isJson) {
+          const parsed = JSON.parse(text);
+          loaded = Array.isArray(parsed) ? parsed : (parsed.items || []);
+        } else loaded = parseCsv(text);
+        if (!loaded.length) throw new Error('Keine Einträge gefunden.');
+        if (document.getElementById('importMergeCheck').checked) {
+          const byId = new Map(items.map(x => [x.id, x]));
+          loaded.forEach(x => byId.set(x.id, x));
+          items = [...byId.values()];
+        } else items = loaded;
+        localStorage.setItem(CUSTOM_DECK_KEY, JSON.stringify(items));
+        st.textContent = `✓ ${loaded.length} Einträge importiert (gesamt: ${items.length}).`;
+        st.className = 'text-xs font-semibold text-emerald-700';
+        updateStats(); renderList(); buildQueue();
+      } catch (err) {
+        st.textContent = `✗ Fehler: ${err.message}`;
+        st.className = 'text-xs font-semibold text-red-600';
+      }
+    });
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'particles_backup.json'; a.click();
+    });
+    document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+      items = DEFAULT_ITEMS; localStorage.removeItem(CUSTOM_DECK_KEY);
+      updateStats(); renderList(); buildQueue();
+      document.getElementById('importStatus').textContent = 'Standard-Deck wiederhergestellt.';
+    });
+    document.getElementById('syncDeckUpBtn').addEventListener('click', async () => {
+      const st = document.getElementById('importStatus');
+      if (!sbClient || !currentUser) { st.textContent = 'Bitte zuerst einloggen.'; st.className = 'text-xs font-semibold text-red-600'; return; }
+      const { error } = await sbClient.from('user_decks').upsert({
+        user_id: currentUser.id, deck_key: SUPABASE_DECK_ID, data: { items }, updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id,deck_key' });
+      st.textContent = error ? `✗ ${error.message}` : '✓ Privat in Supabase gespeichert.';
+      st.className = error ? 'text-xs font-semibold text-red-600' : 'text-xs font-semibold text-emerald-700';
+    });
+    document.getElementById('syncDeckDownBtn').addEventListener('click', async () => {
+      const st = document.getElementById('importStatus');
+      if (!sbClient || !currentUser) { st.textContent = 'Bitte zuerst einloggen.'; st.className = 'text-xs font-semibold text-red-600'; return; }
+      const { data, error } = await sbClient.from('user_decks').select('data').eq('user_id', currentUser.id).eq('deck_key', SUPABASE_DECK_ID).single();
+      if (error || !data?.data?.items) { st.textContent = 'Keine Cloud-Daten gefunden.'; st.className = 'text-xs font-semibold text-red-600'; return; }
+      items = data.data.items; localStorage.setItem(CUSTOM_DECK_KEY, JSON.stringify(items));
+      updateStats(); renderList(); buildQueue();
+      st.textContent = `✓ ${items.length} Einträge aus Supabase geladen.`;
+      st.className = 'text-xs font-semibold text-emerald-700';
+    });
+
+    // Cloud Modal
+    document.getElementById('openCloudBtn').addEventListener('click', () => {
+      document.getElementById('cfgUrl').value = config.supabaseUrl || '';
+      document.getElementById('cfgKey').value = config.supabaseKey || '';
+      document.getElementById('cfgGemini').value = config.geminiKey || '';
+      document.getElementById('cloudModal').classList.remove('hidden');
+    });
+    document.getElementById('closeCloudBtn').addEventListener('click', () => document.getElementById('cloudModal').classList.add('hidden'));
+    document.getElementById('saveCfgBtn').addEventListener('click', () => {
+      config = {
+        supabaseUrl: document.getElementById('cfgUrl').value.trim().replace(/\/+$/, ''),
+        supabaseKey: document.getElementById('cfgKey').value.trim(),
+        geminiKey: document.getElementById('cfgGemini').value.trim()
+      };
+      localStorage.setItem(activeConfigKey, JSON.stringify(config));
+      initSupabase();
+      document.getElementById('cloudModal').classList.add('hidden');
+    });
+    document.getElementById('signInBtn').addEventListener('click', async () => {
+      if (!sbClient) { document.getElementById('authMsg').textContent = 'Erst Supabase URL & Key speichern.'; return; }
+      const { data, error } = await sbClient.auth.signInWithPassword({
+        email: document.getElementById('loginEmail').value.trim(),
+        password: document.getElementById('loginPw').value
+      });
+      if (error) document.getElementById('authMsg').textContent = error.message;
+      else { currentUser = data.user; document.getElementById('authMsg').textContent = ''; updateAuthUI(); await pullProgress(); }
+    });
+    document.getElementById('pullProgressBtn').addEventListener('click', pullProgress);
+    document.getElementById('signOutBtn').addEventListener('click', async () => { if (sbClient) await sbClient.auth.signOut(); currentUser = null; updateAuthUI(); });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      initQuickTap();
+      initSupabase();
+      await loadKanjiDb();
+      updateStats();
+      renderList();
+      buildQueue();
+    });
+  </script>
+</body>
+</html>
