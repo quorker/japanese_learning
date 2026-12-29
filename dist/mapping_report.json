@@ -1,0 +1,12 @@
+{
+  "kanji_processed": 6703,
+  "radicals_loaded": 321,
+  "total_component_occurrences": 35494,
+  "match_breakdown": {
+    "original_nfkc": 2958,
+    "element_nfkc": 23856,
+    "element_exact": 616,
+    "unmapped": 8064
+  },
+  "unique_unmapped_elements": 1226
+}
