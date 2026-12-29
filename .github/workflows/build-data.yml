@@ -8,7 +8,7 @@ on:
       - "raw/kanjivg-20260714.xml.gz"
       - "raw/japanese-radicals-ids.csv"
       - "raw/japanese-radicals.csv"
-      - ".github/workflows/build-data4.yml"
+      - ".github/workflows/build-data.yml"
 
 permissions:
   contents: write
