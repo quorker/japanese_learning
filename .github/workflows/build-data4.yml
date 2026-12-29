@@ -5,10 +5,10 @@ on:
   push:
     paths:
       - "scripts/build_components.py"
-      - "kanjivg.xml"
-      - "japanese-radicals-ids.csv"
-      - "japanese-radicals.csv"
-      - ".github/workflows/build-data.yml"
+      - "raw/kanjivg.xml"
+      - "raw/japanese-radicals-ids.csv"
+      - "raw/japanese-radicals.csv"
+      - ".github/workflows/build-data4.yml"
 
 permissions:
   contents: write
@@ -19,23 +19,23 @@ jobs:
 
     steps:
       - name: Repository auschecken
-        uses: actions/checkout@v4 # ggf. aktuelle Major-Version prüfen
+        uses: actions/checkout@v4
 
       - name: Python einrichten
-        uses: actions/setup-python@v5 # ggf. aktuelle Major-Version prüfen
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Parser ausführen
         run: |
           python3 scripts/build_components.py \
-            --kanjivg kanjivg.xml \
-            --radicals-ids japanese-radicals-ids.csv \
-            --radicals-meta japanese-radicals.csv \
+            --kanjivg raw/kanjivg.xml \
+            --radicals-ids raw/japanese-radicals-ids.csv \
+            --radicals-meta raw/japanese-radicals.csv \
             --out-dir dist
 
       - name: Bericht & offene Komponenten als Artifact speichern
-        uses: actions/upload-artifact@v4 # ggf. aktuelle Major-Version prüfen
+        uses: actions/upload-artifact@v4
         with:
           name: kanji-build-report
           path: |
