@@ -1,101 +1,71 @@
-KanjiKani
+# KanjiKani
 
-A self-hosted, WaniKani-inspired Japanese learning web app suite built as lightweight static HTML pages for GitHub Pages, with optional Supabase cloud sync and Gemini AI mnemonics.
+A lightweight, static Japanese learning suite built for **GitHub Pages** with **Supabase** cloud sync, smart SRS prioritization, and optional **Gemini AI** mnemonics. It combines a WaniKani-style radical/kanji/vocab trainer with a private *Minna no Nihongo II* quizzer and a dedicated Particle Trainer.
 
-It combines three modules in one repository:
+**Live App:** [https://quorker.github.io/japanese_learning/](https://quorker.github.io/japanese_learning/)
 
-KanjiKani (index.html): Spaced Repetition System (SRS) for Radicals, Kanji (JLPT N5–N1), and Vocabulary using open-source data (KANJIDIC2, JMdict, KanjiVG, and Kanji alive).
+---
 
-Minna no Nihongo II Quizzer (minna.html): Private CSV/JSON-powered quizzer for Minna no Nihongo Shokyū II (2nd Edition) covering vocabulary, grammar patterns (bunkei), cloze sentences, and conjugations.
+## Features & Modules
 
-Particle Trainer (particles.html): Built-in Japanese particle quizzer with 62 starter cards (function drills, single-blank sentences, and multi-blank combination sentences), a quick-tap particle bar, and a searchable cheat sheet.
+| Module | File | Purpose | Progress Prefix |
+| :--- | :--- | :--- | :--- |
+| **KanjiKani SRS** | `index.html` | Dashboard, Lessons, Smart Priority Reviews (Romaji → Hiragana), and Curriculum browser for Radicals (blue), Kanji (pink), and Vocab (purple) across JLPT N5–N1 | `r_`, `k_`, `v_` |
+| **Minna no Nihongo II Quizzer** | `minna.html` | Quizzer for vocabulary, grammar patterns (`bunkei`), cloze sentences, and conjugations with live Hiragana preview, furigana toggle, and private CSV/JSON import | `mnn_` |
+| **Particle Trainer** | `particles.html` | 62 built-in cards (22 function cards, 30 single-blank sentences, 10 multi-blank combo sentences), quick-tap particle bar, `wa`/`e`/`o` alias hints, cram/weak/SRS modes, and searchable cheat sheet | `pt_` |
 
-Features
+### Highlights
+- **Local-First & Optional Cloud Sync:** Works offline via `localStorage` out of the box. Connect your own Supabase project for email/password login and cross-device sync.
+- **Smart Review Prioritization:** Surfaces frequently missed items (`wrong_count`) and items not reviewed recently (`last_reviewed_at`) first.
+- **Automated Data Pipeline:** GitHub Actions compiles KanjiVG, Kanji alive, KANJIDIC2, and JMdict into compact JSON files under `dist/`.
+- **AI & Custom Mnemonics:** Write personal notes per item or generate WaniKani-style German mnemonics using your own Gemini API key (stored locally in your browser only).
+- **Kanji Cross-Linking:** `minna.html` and `particles.html` look up kanji inside sentences against `dist/app_kanji.json` to display meanings and On/Kun readings.
 
-KanjiKani (index.html)
+---
 
-Dashboard: Tracks SRS stages (Apprentice, Guru, Master, Enlightened, Burned), progress bars for Radicals/Kanji/Vocab, and live data-source status badges.
+## Repository Structure
 
-Automatic Per-JLPT Radical Splitting: Assigns each radical to the earliest JLPT level where it appears in a kanji's decomposition (buildRadicalLevelMap()), with modes for new in level, required for level, all 255, or extra.
-
-Lessons & Smart Priority Reviews: Color-coded cards (Blue Radicals, Pink Kanji, Purple Vocab), separated On'yomi/Kun'yomi readings, KanjiVG component positions, real-time Romaji-to-Hiragana conversion, and prioritization for frequently missed or older items.
-
-Curriculum Browser: Filter and search all loaded items with detail modals.
-
-Mnemonics: Custom editable notes per item plus optional one-click Gemini AI mnemonic generation.
-
-Minna no Nihongo II Quizzer (minna.html)
-
-Copyright-safe architecture: Textbook content is never committed to the public repository. Import your own UTF-8 CSV or JSON files locally into localStorage, or sync them privately via Supabase RLS (user_decks).
-
-4 Quiz Types: Vocabulary (DE ↔ JP typing), Grammar (bunkei MCQ), Cloze sentences, and Conjugation drills.
-
-Kanji Cross-Linking: Automatically looks up kanji appearing in your items via dist/app_kanji.json (with optional kanjiapi.dev fallback).
-
-Particle Trainer (particles.html)
-
-3 Exercise Modes: Function → Particle, single-blank sentences (は vs. が, に vs. で, を vs. が, しか/だけ, のに/ので, etc.), and multi-blank sentences (（1）, （2）, （3）).
-
-Smart Input & Quick-Tap Bar: Accepts pronunciation aliases (wa → は, e → へ, o → を) with spelling tips, plus clickable particle buttons for mobile use.
-
-Cheat Sheet & Custom Import: Searchable overview table and CSV/JSON import to add your own sentences.
-
-Repository Structure
-
+```text
 .
-├── index.html                        # Main KanjiKani SRS app (Radicals, Kanji, Vocab)
-├── minna.html                        # Minna no Nihongo II quizzer (private import)
+├── index.html                        # Main KanjiKani SRS web app
+├── minna.html                        # Minna no Nihongo II (2nd ed.) quizzer
 ├── particles.html                    # Japanese Particle Trainer
+├── radicals.json                     # Radical definitions & KRADFILE mapping
+├── JapaneseRadicals-Regular.woff2    # Optional Kanji alive radical webfont
+├── raw/
+│   ├── kanjivg-20260714.xml.gz       # KanjiVG XML source (single compressed file)
+│   ├── japanese-radicals-ids.csv     # Kanji alive radical IDs
+│   └── japanese-radicals.csv         # Kanji alive radical metadata
 ├── scripts/
-│   ├── build_components.py           # Parses KanjiVG XML + Kanji alive CSVs
-│   ├── build_app_data.py             # Builds compact app_*.json files from KANJIDIC2/JMdict
-│   └── csv_to_minna.py               # Optional CLI converter for Minna CSV -> JSON
-├── raw/                              # Source KanjiVG & radical CSV files
-├── dist/                             # Generated JSON data served to the frontend
-│   ├── kanji_components.json
-│   ├── mapping_report.json
-│   ├── unmapped_components.json
-│   ├── app_radicals.json             # Generated by build_app_data.py
-│   ├── app_kanji.json                # Generated by build_app_data.py
-│   └── app_vocab.json                # Generated by build_app_data.py
+│   ├── build_components.py           # Parses KanjiVG + Kanji alive CSVs
+│   ├── build_app_data.py             # Bundles compact dist/app_*.json files
+│   └── csv_to_minna.py               # Local converter for private Minna CSV decks
+├── dist/                             # Generated by GitHub Actions
+│   ├── kanji_components.json         # KanjiVG decomposition & stroke counts
+│   ├── mapping_report.json           # Build mapping report
+│   ├── unmapped_components.json      # Components without radical ID match
+│   ├── app_radicals.json             # Compact radical bundle
+│   ├── app_kanji.json                # Compact kanji bundle (On/Kun, meanings, components)
+│   └── app_vocab.json                # Compact vocab bundle (up to 5 common words/kanji)
 └── .github/
     └── workflows/
-        └── build-data.yml            # GitHub Actions pipeline to rebuild dist/
+        └── build-data.yml            # GitHub Actions build & commit workflow
+```
 
+---
 
-Setup & Deployment
+## Setup
 
-1. GitHub Pages
+### 1. GitHub Pages Hosting
+1. Go to **Settings → Pages** in your repository.
+2. Under **Source**, select **Deploy from a branch**.
+3. Choose Branch **`main`** and folder **`/ (root)`**, then click **Save**.
+4. Wait 1–2 minutes for the site to publish at `https://<your-username>.github.io/<repo-name>/`.
 
-Go to Settings → Pages in your repository.
+### 2. Supabase Cloud Sync (Optional)
+Create a free project at [supabase.com](https://supabase.com), open **SQL Editor → New Query**, and run the following SQL to enable Row Level Security (RLS):
 
-Under Build and deployment, select Deploy from a branch.
-
-Set Branch to main and Folder to / (root), then click Save.
-
-2. Automated Data Pipeline (build-data.yml)
-
-The workflow .github/workflows/build-data.yml automatically:
-
-Runs scripts/build_components.py on raw/kanjivg-20260714.xml.gz, raw/japanese-radicals-ids.csv, and raw/japanese-radicals.csv.
-
-Downloads the latest kanjidic2-en-*.json.zip and jmdict-eng-common-*.json.zip releases from scriptin/jmdict-simplified.
-
-Runs scripts/build_app_data.py to output compact dist/app_radicals.json, dist/app_kanji.json, and dist/app_vocab.json.
-
-Commits updated files in dist/ back to main.
-
-Trigger it manually anytime via Actions → Build Kanji Components → Run workflow.
-
-3. Optional: Supabase Cloud Sync & Auth
-
-Without Supabase, everything runs locally in localStorage. To enable cross-device sync:
-
-Create a free project at supabase.com.
-
-Run the following SQL in the SQL Editor:
-
--- Shared SRS progress & mnemonics (KanjiKani, Minna II, Particles)
+```sql
 create table if not exists user_progress (
   id uuid default gen_random_uuid() primary key,
   user_id uuid references auth.users not null,
@@ -116,7 +86,7 @@ create policy "Users can manage their own progress"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
--- Private imported decks (Minna no Nihongo II & custom particle sentences)
+-- Optional: private cloud storage for imported Minna/Particle decks
 create table if not exists user_decks (
   user_id uuid references auth.users not null,
   deck_key text not null,
@@ -132,32 +102,69 @@ create policy "Users can manage their own decks"
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+```
 
+Copy your **Project URL** (`https://<project-ref>.supabase.co`, with no trailing path) and your **anon / public key** from **Project Settings → API** and enter them inside the app's **Cloud / Einstellungen** modal. Never paste your `service_role` key into a client-side app.
 
-Open Cloud / Einstellungen in the app header and enter your Project URL and anon / public key (never commit or enter your service_role key).
+---
 
-Optionally add a Gemini API Key in the same modal to enable AI-generated mnemonics and grammar explanations (stored only in your browser's localStorage).
+## Automated Data Pipeline (GitHub Actions)
 
-Importing Minna no Nihongo II Data
+`.github/workflows/build-data.yml` automates the build in two stages:
 
-Use UTF-8 CSV (, or ; delimiter) with the following columns directly in minna.html, or convert it via CLI:
+1. **`scripts/build_components.py`** reads `raw/kanjivg-20260714.xml.gz`, `raw/japanese-radicals-ids.csv`, and `raw/japanese-radicals.csv` to generate `dist/kanji_components.json`, `dist/mapping_report.json`, and `dist/unmapped_components.json`.
+2. **Download & Bundle (`scripts/build_app_data.py`)** fetches the latest `kanjidic2-en-*.json.zip` and `jmdict-eng-common-*.json.zip` releases from `scriptin/jmdict-simplified` and builds `dist/app_radicals.json`, `dist/app_kanji.json`, and `dist/app_vocab.json`.
 
-python3 scripts/csv_to_minna.py path/to/minna_ii.csv -o minna_data.json
+You can trigger a rebuild manually anytime under **Actions → Build Kanji Components → Run workflow** (Branch: `main`).
 
+> **Note:** Make sure `permissions: contents: write` is enabled in `build-data.yml` so the workflow can commit the generated `dist/*.json` files back to `main`.
 
+---
+
+## Importing Private *Minna no Nihongo II* Decks
+
+Because *Minna no Nihongo II (2nd Edition)* is copyrighted by 3A Corporation, **do not commit full textbook vocabulary or sentences to a public GitHub repository**.
+
+Instead, keep your personal deck as a local UTF-8 CSV (`,` or `;` delimited) and import it directly inside `minna.html` (stored in `localStorage` and optionally synced privately to your Supabase `user_decks` table):
+
+```csv
 lesson;type;jp;reading;de;prompt;answer;choices;hint;note;kanji
 26;vocab;見る;みる;sehen, schauen;;;;;;
 26;grammar;〜んです;〜んです;Erklärung, Grund oder Nachdruck;Du erklärst höflich, warum du zu spät bist:;〜んです;〜んです|〜てあります|〜ながら|〜ばかり;Verwendung bei Begründungen;Nach Nomen/na-Adj.: なんです;
+26;cloze;あした テストが（ ）ので、べんきょうします。;ある;Da ich morgen einen Test habe, lerne ich.;あした テストが（ ）ので、べんきょうします。;ある;ある|あります|いる|います;Normalform vor ので;Normalform vor ので;
+26;conjugation;食べる;たべられる;essen können (Potentialform);食べる → Potentialform (Wörterbuchform);たべられる;;Ichidan-Verb: る → られる;Gruppe II;
+```
 
+You can also pre-convert your CSV to JSON locally with Python:
 
-Data Sources & Licensing
+```bash
+python3 scripts/csv_to_minna.py path/to/minna.csv -o minna_data.json
+```
 
-This project uses open-source linguistic datasets. Please preserve these attributions when hosting publicly:
+### Custom Particle Sentences (`particles.html`)
+Use the **+ CSV/JSON** button in `particles.html` with these columns (for `multi` sentences, mark blanks as `（1）`, `（2）`, etc. and separate expected answers with `|`, alternatives with `/`):
 
-KanjiVG — CC BY-SA 3.0 (stroke counts & component decompositions)
+```csv
+mode;category;prompt;reading;de;answer;blanks;choices;hint;note;kanji
+multi;basic;私（1）毎日 電車（2）会社（3）行きます。;わたし（は）まいにち でんしゃ（で）かいしゃ（に）いきます。;Ich fahre jeden Tag mit dem Zug zur Firma.;;は|で|に/へ;;Thema • Verkehrsmittel • Ziel;1: は, 2: で, 3: に/へ;
+```
 
-Kanji alive — CC BY 4.0 (radical metadata & IDs)
+---
 
-KANJIDIC2 & JMdict (via scriptin/jmdict-simplified) — CC BY-SA 4.0
+## Troubleshooting
 
-kanjiapi.dev — used as a live fallback when local dist/app_kanji.json is unavailable
+- **`app_kanji: nicht geladen` or `kein Eintrag` in `particles.html` / `minna.html`:** Check that `dist/app_kanji.json` exists in your `dist/` folder on `main`. If only `kanji_components.json` and the report files are there, run **Actions → Build Kanji Components** so `scripts/build_app_data.py` generates the `dist/app_*.json` bundles.
+- **`invalid path specified in request URL` on Supabase login/signup:** Make sure the Supabase URL is only `https://<project-ref>.supabase.co` with no `/rest/v1`, `/auth/v1`, or dashboard path appended.
+- **UI changes don't appear after committing:** Wait 1–2 minutes for GitHub Pages to redeploy, then hard-refresh (`Ctrl + Shift + R` / `Cmd + Shift + R`) or check in an incognito window.
+- **`Uncaught ReferenceError: ... is not defined`:** Usually caused by a truncated copy/paste in GitHub's browser editor. Verify `index.html` ends with `</script></body></html>` or re-upload the file via **Add file → Upload files**.
+- **Fetching local JSON fails with `file://`:** Browsers block `fetch()` from local files; always test via GitHub Pages (or a local HTTP server like `python3 -m http.server`).
+
+---
+
+## Data Sources & Attributions
+
+- **[KanjiVG](https://kanjivg.tagaini.net/)** — Kanji decomposition and stroke data, licensed under **CC BY-SA 3.0**.
+- **[Kanji alive](https://kanjialive.com/)** — Radical metadata & IDs (`CC BY 4.0`) and `JapaneseRadicals-Regular.woff2` webfont (`Apache 2.0`).
+- **[KANJIDIC2 & JMdict (EDRDG)](https://www.edrdg.org/)** via **[jmdict-simplified](https://github.com/scriptin/jmdict-simplified)** and **[kanjiapi.dev](https://kanjiapi.dev/)** — Kanji readings, meanings, and common vocabulary, licensed under **CC BY-SA 4.0**.
+- **Radicals dataset (`radicals.json`)** — compiled from public radical reference data (Wikipedia / KRADFILE).
+- *Minna no Nihongo II (2nd Edition)* is a trademark/publication of **3A Corporation**; no copyrighted textbook content is included in this repository.
