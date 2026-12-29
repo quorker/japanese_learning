@@ -34,6 +34,8 @@ jobs:
           curl -fsSL \
             "https://github.com/quorker/japanese_learning/blob/c523b4cd4acf12e3e2b92ad09485dca9a2b3d747/raw/japanese-radicals.csv" \
             -o tmp/japanese-radicals.csv
+          ls -lh tmp/
+           head -n 5 tmp/japanese-radicals.csv
 
       - name: Parser ausführen
         run: |
